@@ -4,7 +4,7 @@ title: Deploy with Docker
 
 # Deploy with Docker
 
-> **Last verified:** 2026-11-26 against commit `4dd98ef`.
+> **Last verified:** 2026-12-26 against commit `25cabf3`.
 > The stack is defined by `docker-compose.yml`, `.env.example` and `apps/client/nginx.conf` in
 > the repository; this page explains the decisions behind them.
 
