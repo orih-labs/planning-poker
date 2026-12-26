@@ -55,7 +55,7 @@ npm run dev:client   # Vite on http://localhost:5173
 - The client proxies `/ws` to `ws://localhost:5000` in dev (`apps/client/vite.config.ts`).
 - The server port comes from `process.env.PORT` (PORT: the listening port), with `5000` as the default.
 - `ALLOWED_ORIGINS` holds the CORS origins; the default allows `http://localhost:5173`.
-- Devcontainer: `.devcontainer/devcontainer.json` plus `.devcontainer/Dockerfile` pin a Node 24 LTS (Long Term Support) image, the same major as the prod Dockerfiles. Client vitest/jsdom+undici is broken on Node 20.19 workers.
+- Devcontainer: `.devcontainer/devcontainer.json` plus `.devcontainer/Dockerfile` pin a Node 26 LTS (Long Term Support) image, the same major as the prod Dockerfiles. Client vitest/jsdom+undici is broken on Node 20.19 workers.
 - Chromium OS deps are baked into the image, so `postCreateCommand` runs only `npm ci`, `build:shared` and the Playwright browser download. Ports 5000 and 5173 are forwarded.
 
 ## Build

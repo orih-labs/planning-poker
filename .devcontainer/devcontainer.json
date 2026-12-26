@@ -1,6 +1,6 @@
 {
     // PlanItPoker — reproducible dev environment (VS Code / Codespaces / JetBrains).
-    // Node 24 LTS: matches prod Dockerfiles; client vitest (jsdom + undici 8) is
+    // Node 26 LTS: matches prod Dockerfiles; client vitest (jsdom + undici 8) is
     // broken on Node 20.19 worker threads (`markAsUncloneable`).
     // Playwright Chromium OS deps are baked into the image; browser binaries are
     // downloaded during postCreateCommand to stay locked to @playwright/test version.

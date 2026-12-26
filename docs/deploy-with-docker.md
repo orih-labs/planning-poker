@@ -20,7 +20,7 @@ Two services, one origin:
 - **client** — Nginx serving the built SPA on the host port you pick (`CLIENT_PORT`, default
   80), proxying `/api/*` and `/ws` (with the upgrade headers) to the server, security headers
   on every route including assets, hashed-asset caching, SPA fallback to `index.html`.
-- **server** — Node 24 running the Express + `ws` process, **published on loopback only**
+- **server** — Node 26 running the Express + `ws` process, **published on loopback only**
   (`127.0.0.1:SERVER_PORT`, default 5000). Browsers reach it exclusively through Nginx, so
   nothing can bypass the proxy and forge the `X-Forwarded-For` the address-keyed controls
   read. Health at `GET /api/health`, checked every 30 s.
