@@ -25,7 +25,7 @@ COPY apps/client ./apps/client
 COPY tsconfig.base.json ./
 RUN npm run build:shared && npm --workspace=@planitpoker/client run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runner
 
 # Final image contains ONLY: nginx.conf + static dist/ (no *.test.*,
 # no setupTests, no e2e). Vite bundles just the imported app graph.
