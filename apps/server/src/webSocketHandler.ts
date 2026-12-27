@@ -1122,7 +1122,6 @@ export class WebSocketHandler {
             return;
         }
 
-        roomManager.resetTimer(session.roomId, session.userId);
         this.broadcastRoomState(session.roomId);
     }
 

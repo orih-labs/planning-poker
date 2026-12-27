@@ -570,6 +570,113 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
         expect(room.timer?.isRunning).toBe(false);
     });
 
+    /** Ticks the active countdown the given number of times. */
+    const tick = (roomId: string, times = 5): void => {
+        for (let index = 0; index < times; index += 1) {
+            rm.tickTimer(roomId);
+        }
+    };
+
+    /**
+     * Opens a room with a 5 s countdown running under auto-reveal, one vote cast
+     * by default and two seconds already ticked off, so a test can prove what a
+     * transition or an expiry does to the round.
+     */
+    const openCountdownRound = (
+        options: { stories?: number; autoReveal?: boolean; vote?: boolean } = {}
+    ) => {
+        const { stories = 1, autoReveal = true, vote = true } = options;
+        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
+        const bobId = rm.joinRoom(roomId, 'Bob', '🎨', '#3b82f6')!.participant!.id;
+        makeHostVoter(roomId, hostId);
+        for (let index = 0; index < stories; index += 1) {
+            rm.addStory(roomId, hostId, `Story ${index + 1}`);
+        }
+        if (autoReveal) {
+            rm.toggleAutoReveal(roomId, hostId);
+        }
+        if (vote) {
+            rm.submitVote(roomId, hostId, 5);
+        }
+        rm.startTimer(roomId, hostId, 5);
+        tick(roomId, 2);
+        return { hostId, roomId, bobId };
+    };
+
+    /** Ticks the leftover countdown out and asserts the fresh round stayed untouched. */
+    const expectFreshRound = (roomId: string, remaining = 5) => {
+        tick(roomId);
+        const room = rm.getRoom(roomId)!;
+        expect(room.votesRevealed).toBe(false);
+        expect(room.timer?.remaining).toBe(remaining);
+        expect(room.timer?.isRunning).toBe(false);
+        expect(room.stories[room.currentStoryIndex]?.rounds ?? []).toHaveLength(0);
+        return room;
+    };
+
+    it('never auto-reveals the fresh round after a deck change mid-countdown', () => {
+        const { hostId, roomId } = openCountdownRound();
+
+        rm.changeDeck(roomId, hostId, 'tshirt');
+
+        expectFreshRound(roomId);
+    });
+
+    it('never auto-reveals the fresh round after a story switch mid-countdown', () => {
+        const { hostId, roomId, bobId } = openCountdownRound({ stories: 2 });
+
+        rm.setCurrentStory(roomId, hostId, 1);
+
+        const room = expectFreshRound(roomId);
+        expect(room.currentStoryIndex).toBe(1);
+        expect(room.stories[0].rounds).toHaveLength(0);
+        expect(rm.submitVote(roomId, bobId, 8)).not.toBeNull();
+    });
+
+    it('never auto-reveals the fresh round after resetting votes mid-countdown', () => {
+        const { hostId, roomId } = openCountdownRound();
+
+        rm.resetVotes(roomId, hostId);
+
+        expectFreshRound(roomId);
+    });
+
+    it('never auto-reveals the promoted story after deleting the active one mid-countdown', () => {
+        const { hostId, roomId } = openCountdownRound({ stories: 2 });
+        const activeStoryId = rm.getRoom(roomId)!.stories[0].id;
+
+        rm.deleteStory(roomId, hostId, activeStoryId);
+
+        const room = expectFreshRound(roomId);
+        expect(room.stories.map((story) => story.title)).toEqual(['Story 2']);
+    });
+
+    it('never expires a countdown paused at one second', () => {
+        const { hostId, roomId } = openCountdownRound();
+        tick(roomId, 2);
+        expect(rm.getRoom(roomId)!.timer?.remaining).toBe(1);
+
+        rm.pauseTimer(roomId, hostId);
+
+        expectFreshRound(roomId, 1);
+    });
+
+    it('leaves a running countdown counting after a manual reveal', () => {
+        const { hostId, roomId } = openCountdownRound();
+
+        rm.revealVotes(roomId, hostId);
+        expect(rm.getRoom(roomId)!.timer).toMatchObject({ isRunning: true, remaining: 3 });
+
+        tick(roomId, 3);
+
+        const room = rm.getRoom(roomId)!;
+        expect(room.votesRevealed).toBe(true);
+        expect(room.timer?.remaining).toBe(0);
+        expect(room.timer?.isRunning).toBe(false);
+        // The expiry found the round already revealed, so no second snapshot.
+        expect(room.stories[0].rounds).toHaveLength(1);
+    });
+
     it('stops a running countdown when the session ends', () => {
         const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
 
@@ -584,18 +691,10 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
     });
 
     it('reveals the votes and records one round when the timer expires with auto-reveal on', () => {
-        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
-        const bobId = rm.joinRoom(roomId, 'Bob', '🎨', '#3b82f6')!.participant!.id;
-        makeHostVoter(roomId, hostId);
-        rm.addStory(roomId, hostId, 'Story 1');
-        rm.toggleAutoReveal(roomId, hostId);
-        rm.submitVote(roomId, hostId, 5);
-        // Bob has not voted, so the round is still hidden at expiry.
-        rm.startTimer(roomId, hostId, 5);
+        const { hostId, roomId, bobId } = openCountdownRound();
 
-        for (let tick = 0; tick < 5; tick += 1) {
-            rm.tickTimer(roomId);
-        }
+        // Bob has not voted, so the round is still hidden at expiry.
+        tick(roomId, 3);
 
         const room = rm.getRoom(roomId)!;
         expect(room.votesRevealed).toBe(true);
@@ -613,13 +712,7 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
     });
 
     it('does not auto-reveal an ended session when a stale tick reaches expiry', () => {
-        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
-        rm.joinRoom(roomId, 'Bob', '🎨', '#3b82f6');
-        makeHostVoter(roomId, hostId);
-        rm.addStory(roomId, hostId, 'Story 1');
-        rm.toggleAutoReveal(roomId, hostId);
-        rm.submitVote(roomId, hostId, 5);
-        rm.startTimer(roomId, hostId, 5);
+        const { hostId, roomId } = openCountdownRound();
         rm.endSession(roomId, hostId);
 
         // Simulate a tick already in flight when the session closed.
@@ -635,16 +728,9 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
     });
 
     it('only stops the countdown when the timer expires with auto-reveal off', () => {
-        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
-        const bobId = rm.joinRoom(roomId, 'Bob', '🎨', '#3b82f6')!.participant!.id;
-        makeHostVoter(roomId, hostId);
-        rm.addStory(roomId, hostId, 'Story 1');
-        rm.submitVote(roomId, hostId, 5);
-        rm.startTimer(roomId, hostId, 5);
+        const { roomId, bobId } = openCountdownRound({ autoReveal: false });
 
-        for (let tick = 0; tick < 5; tick += 1) {
-            rm.tickTimer(roomId);
-        }
+        tick(roomId, 3);
 
         const room = rm.getRoom(roomId)!;
         expect(room.votesRevealed).toBe(false);
@@ -656,19 +742,11 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
     });
 
     it('adds no second round when the countdown expires after a full-vote auto-reveal', () => {
-        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
-        const bobId = rm.joinRoom(roomId, 'Bob', '🎨', '#3b82f6')!.participant!.id;
-        makeHostVoter(roomId, hostId);
-        rm.addStory(roomId, hostId, 'Story 1');
-        rm.toggleAutoReveal(roomId, hostId);
-        rm.submitVote(roomId, hostId, 5);
+        const { roomId, bobId } = openCountdownRound();
         rm.submitVote(roomId, bobId, 8);
         expect(rm.getRoom(roomId)!.votesRevealed).toBe(true);
-        rm.startTimer(roomId, hostId, 5);
 
-        for (let tick = 0; tick < 5; tick += 1) {
-            rm.tickTimer(roomId);
-        }
+        tick(roomId, 3);
 
         const room = rm.getRoom(roomId)!;
         expect(room.votesRevealed).toBe(true);
@@ -678,15 +756,9 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
     });
 
     it('does not throw or duplicate a round when the timer expires with no votes', () => {
-        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
-        makeHostVoter(roomId, hostId);
-        rm.addStory(roomId, hostId, 'Story 1');
-        rm.toggleAutoReveal(roomId, hostId);
-        rm.startTimer(roomId, hostId, 5);
+        const { hostId, roomId } = openCountdownRound({ vote: false });
 
-        for (let tick = 0; tick < 5; tick += 1) {
-            rm.tickTimer(roomId);
-        }
+        tick(roomId, 3);
 
         const room = rm.getRoom(roomId)!;
         expect(room.votesRevealed).toBe(true);
@@ -702,9 +774,7 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
         rm.toggleAutoReveal(roomId, hostId);
         rm.startTimer(roomId, hostId, 5);
 
-        for (let tick = 0; tick < 5; tick += 1) {
-            rm.tickTimer(roomId);
-        }
+        tick(roomId);
 
         const room = rm.getRoom(roomId)!;
         expect(room.votesRevealed).toBe(false);

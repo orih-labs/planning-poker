@@ -66,17 +66,24 @@ export class RoomManager {
     private readonly detachedVotes = new Map<string, { storyId: string; votes: RoundVote[] }>();
 
     /**
-     * Resets the voting state of a room for a new round.
+     * Opens a fresh voting round: clears the votes and rewinds the countdown.
+     *
+     * Every path that starts a new round (`resetVotes`, `setCurrentStory`,
+     * `deleteStory` with a replacing story, `changeDeck`) goes through this
+     * helper. A countdown left over from the previous round would expire and
+     * auto-reveal — recording a round for — the fresh one, so it is always
+     * stopped and rewound to the configured duration.
      *
      * @param room - The room state to reset.
      */
-    private resetRoomVotes(room: RoomState): void {
+    private startFreshRound(room: RoomState): void {
         room.votesRevealed = false;
         this.detachedVotes.delete(room.id);
         room.participants.forEach((participant) => {
             participant.vote = null;
             participant.hasVoted = false;
         });
+        this.resetRoomTimer(room);
     }
 
     /**
@@ -551,6 +558,9 @@ export class RoomManager {
     /**
      * Incremental ticker called every second to decrement active room timers.
      *
+     * A paused or reset timer is not running, so it never ticks and never
+     * reaches the expiry path, whatever its `remaining` value is.
+     *
      * @param roomId - The room identifier.
      * @returns Updated RoomState or null if timer is not active.
      */
@@ -620,6 +630,9 @@ export class RoomManager {
 
     /**
      * Reveals all votes to the entire room.
+     *
+     * A running countdown is deliberately left alone: it keeps ticking and its
+     * expiry is a no-op, because `autoRevealOnExpiry` skips a revealed round.
      *
      * @param roomId - The room identifier.
      * @param userId - ID of the admin or co-host.
@@ -697,10 +710,7 @@ export class RoomManager {
             return null;
         }
 
-        this.resetRoomVotes(room);
-        // A reset opens a new round, so a countdown left running from the
-        // previous one would time the new discussion from the wrong position.
-        this.resetRoomTimer(room);
+        this.startFreshRound(room);
 
         const story = room.stories[room.currentStoryIndex];
         if (story && (story.finalEstimate ?? null) !== null) {
@@ -852,7 +862,7 @@ export class RoomManager {
 
         const updated = setRoomCurrentStory(room, storyIndex);
         if (updated) {
-            this.resetRoomVotes(room);
+            this.startFreshRound(room);
         }
         return updated;
     }
@@ -902,25 +912,17 @@ export class RoomManager {
             return null;
         }
 
-        // The votes and the countdown belonged to the story that just vanished.
-        // When a different story becomes active, both have to start over rather
-        // than carry the removed story's round into the new one. An empty
-        // backlog has nothing to estimate, so its countdown only stops.
+        // The votes and the countdown belonged to the story that just vanished,
+        // so a different active story starts a fresh round. An empty backlog
+        // also hits the helper, which leaves the countdown stopped.
         const currentStoryId = updated.stories[updated.currentStoryIndex]?.id ?? null;
         if (currentStoryId !== previousStoryId) {
-            this.resetRoomVotes(room);
+            this.startFreshRound(room);
             const currentStory = updated.stories[updated.currentStoryIndex];
             if (currentStory) {
                 // The promoted story is now the estimation target; a score it
                 // carried as a completed story would contradict its status.
                 currentStory.finalEstimate = null;
-            }
-            if (room.stories.length === 0) {
-                if (room.timer) {
-                    room.timer.isRunning = false;
-                }
-            } else {
-                this.resetRoomTimer(room);
             }
         }
 
@@ -962,10 +964,7 @@ export class RoomManager {
         }
 
         room.deckType = deckType;
-        this.resetRoomVotes(room);
-        // A deck change starts a fresh round, so a countdown left running for
-        // the previous round must not reveal and record the new one.
-        this.resetRoomTimer(room);
+        this.startFreshRound(room);
         return room;
     }
 
