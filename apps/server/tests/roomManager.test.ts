@@ -554,6 +554,22 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
         expect(rm.getRoom(roomId)!.timer).toBeNull();
     });
 
+    it('rewinds the countdown when the estimation deck changes', () => {
+        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
+        makeHostVoter(roomId, hostId);
+        rm.addStory(roomId, hostId, 'Story 1');
+        rm.startTimer(roomId, hostId, 90);
+        rm.tickTimer(roomId);
+        rm.tickTimer(roomId);
+        expect(rm.getRoom(roomId)!.timer?.remaining).toBe(88);
+
+        rm.changeDeck(roomId, hostId, 'tshirt');
+
+        const room = rm.getRoom(roomId)!;
+        expect(room.timer?.remaining).toBe(90);
+        expect(room.timer?.isRunning).toBe(false);
+    });
+
     it('stops a running countdown when the session ends', () => {
         const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
 
@@ -594,6 +610,28 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
 
         // Bob's vote was refused once the countdown revealed the round.
         expect(rm.submitVote(roomId, bobId, 8)).toBeNull();
+    });
+
+    it('does not auto-reveal an ended session when a stale tick reaches expiry', () => {
+        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
+        rm.joinRoom(roomId, 'Bob', '🎨', '#3b82f6');
+        makeHostVoter(roomId, hostId);
+        rm.addStory(roomId, hostId, 'Story 1');
+        rm.toggleAutoReveal(roomId, hostId);
+        rm.submitVote(roomId, hostId, 5);
+        rm.startTimer(roomId, hostId, 5);
+        rm.endSession(roomId, hostId);
+
+        // Simulate a tick already in flight when the session closed.
+        const room = rm.getRoom(roomId)!;
+        room.timer!.isRunning = true;
+        room.timer!.remaining = 1;
+        rm.tickTimer(roomId);
+
+        expect(room.votesRevealed).toBe(false);
+        expect(room.stories[0].rounds).toHaveLength(0);
+        expect(room.timer?.remaining).toBe(0);
+        expect(room.timer?.isRunning).toBe(false);
     });
 
     it('only stops the countdown when the timer expires with auto-reveal off', () => {

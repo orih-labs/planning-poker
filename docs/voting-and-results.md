@@ -44,7 +44,7 @@ switches the room to the next story.
 
 - Presets of 30, 60, 120 and 300 seconds, or any duration from 5 s to 1 h (default 60 s).
 - Everyone sees the countdown; only admins get the start/pause/reset controls.
-- Switching the active story clears the in-flight votes and resets the timer; deleting the last story clears the votes and stops a running timer. Resetting the votes rewinds the countdown to its configured duration, and deleting the **active** story promotes the story that takes its place (or the previous one) and starts a fresh round — only the active story carries the `estimating` badge.
+- Switching the active story clears the in-flight votes and resets the timer; changing the estimation deck also clears the votes and rewinds the countdown; deleting the last story clears the votes and stops a running timer. Resetting the votes rewinds the countdown to its configured duration, and deleting the **active** story promotes the story that takes its place (or the previous one) and starts a fresh round — only the active story carries the `estimating` badge.
 - When the countdown reaches zero with auto-reveal on, the active round reveals automatically — the same state change as a manual reveal, recorded once. With auto-reveal off the timer only stops; a round already revealed is left untouched.
 
 ## The statistics

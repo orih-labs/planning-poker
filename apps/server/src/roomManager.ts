@@ -580,7 +580,12 @@ export class RoomManager {
      * @param room - The room whose countdown just reached zero.
      */
     private autoRevealOnExpiry(room: RoomState): void {
-        if (!room.autoReveal || room.votesRevealed || !room.stories[room.currentStoryIndex]) {
+        if (
+            room.isEnded ||
+            !room.autoReveal ||
+            room.votesRevealed ||
+            !room.stories[room.currentStoryIndex]
+        ) {
             return;
         }
 
@@ -958,6 +963,9 @@ export class RoomManager {
 
         room.deckType = deckType;
         this.resetRoomVotes(room);
+        // A deck change starts a fresh round, so a countdown left running for
+        // the previous round must not reveal and record the new one.
+        this.resetRoomTimer(room);
         return room;
     }
 
