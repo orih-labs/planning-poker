@@ -17,5 +17,5 @@ jobs:
       issues: write
       pull-requests: write
       id-token: write
-    uses: orih-labs/workflows/.github/workflows/code-review.yml@6460c2fe977a52be1752694a6869c8bb715b3643 # main
+    uses: orih-labs/workflows/.github/workflows/code-review.yml@72f6a3f82125e55b78d3872716f76857ea9069f9 # main
     secrets: inherit
