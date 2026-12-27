@@ -23,7 +23,8 @@ export const isBacklogFull = (room: RoomState): boolean =>
  *
  * A room with no stories has nothing to estimate, so the first one to arrive
  * becomes the active story immediately. Adding to a backlog that already had
- * a story leaves the active one and the revealed state untouched.
+ * a story leaves the active one and the revealed state untouched. The caller
+ * (`RoomManager`) rewinds any countdown when it promotes that first story.
  *
  * @param room - The active room state.
  * @param wasEmpty - Whether the backlog was empty before the story was pushed.

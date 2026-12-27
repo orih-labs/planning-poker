@@ -69,10 +69,11 @@ export class RoomManager {
      * Opens a fresh voting round: clears the votes and rewinds the countdown.
      *
      * Every path that starts a new round (`resetVotes`, `setCurrentStory`,
-     * `deleteStory` with a replacing story, `changeDeck`) goes through this
-     * helper. A countdown left over from the previous round would expire and
-     * auto-reveal — recording a round for — the fresh one, so it is always
-     * stopped and rewound to the configured duration.
+     * `deleteStory` with a replacing story, `changeDeck`, and the first story
+     * added to an empty backlog) goes through this helper. A countdown left
+     * over from the previous round would expire and auto-reveal — recording a
+     * round for — the fresh one, so it is always stopped and rewound to the
+     * configured duration.
      *
      * @param room - The room state to reset.
      */
@@ -823,7 +824,14 @@ export class RoomManager {
         if (!room || !this.isUserAdmin(room, userId)) {
             return null;
         }
-        return addStoryToRoom(room, title, description);
+        // A countdown can run before any story exists, so promoting the first
+        // story starts a fresh round and rewinds it.
+        const wasEmpty = room.stories.length === 0;
+        const updated = addStoryToRoom(room, title, description);
+        if (updated && wasEmpty && updated.stories.length > 0) {
+            this.startFreshRound(room);
+        }
+        return updated;
     }
 
     /**
@@ -843,7 +851,12 @@ export class RoomManager {
         if (!room || !this.isUserAdmin(room, userId)) {
             return null;
         }
-        return bulkAddStoriesToRoom(room, storiesList);
+        const wasEmpty = room.stories.length === 0;
+        const updated = bulkAddStoriesToRoom(room, storiesList);
+        if (updated && wasEmpty && updated.stories.length > 0) {
+            this.startFreshRound(room);
+        }
+        return updated;
     }
 
     /**

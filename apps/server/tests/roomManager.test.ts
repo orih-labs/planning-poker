@@ -641,6 +641,18 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
         expectFreshRound(roomId);
     });
 
+    it('rewinds a countdown left running when the first story is added', () => {
+        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
+        rm.toggleAutoReveal(roomId, hostId);
+        rm.startTimer(roomId, hostId, 5);
+        tick(roomId, 2);
+
+        rm.addStory(roomId, hostId, 'First story');
+
+        const room = expectFreshRound(roomId);
+        expect(room.stories).toHaveLength(1);
+    });
+
     it('never auto-reveals the promoted story after deleting the active one mid-countdown', () => {
         const { hostId, roomId } = openCountdownRound({ stories: 2 });
         const activeStoryId = rm.getRoom(roomId)!.stories[0].id;
