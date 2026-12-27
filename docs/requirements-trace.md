@@ -4,7 +4,7 @@ title: Requirements trace
 
 # Requirements Trace
 
-> **Last verified:** 2026-11-28 against commit `26c9861`.
+> **Last verified:** 2026-12-27 against commit `27c59d6`.
 > The numbered, canonical list is
 > [`requirements.md`](https://github.com/brunoanhaia/planning-poker/blob/main/requirements.md)
 > in the repository. This page maps every requirement to the docs pages that document it, so
@@ -26,7 +26,7 @@ backs. Run the same check locally with `npm run trace:check`.
 | 5   | Room settings: rename, lock, change deck                                                                                    | [Roles and Permissions](./roles-and-permissions.md), [Hosting a Session](./hosting-a-session.md)                                              |
 | 6   | Participant management: kick, promote, transfer; offline rows and the clear-left action                                     | [Roles and Permissions](./roles-and-permissions.md)                                                                                           |
 | 7   | Backlog: add, edit, delete, bulk import, manual estimate; active-story coherence on delete                                  | [Hosting a Session](./hosting-a-session.md), [Voting and Results](./voting-and-results.md)                                                    |
-| 8   | Synchronized countdown timer; a reset rewinds it, the end stops it                                                          | [Voting and Results](./voting-and-results.md), [Roles and Permissions](./roles-and-permissions.md)                                            |
+| 8   | Synchronized countdown timer; auto-reveal flips the round at zero, a reset rewinds it, the end stops it                     | [Voting and Results](./voting-and-results.md), [Roles and Permissions](./roles-and-permissions.md)                                            |
 | 9   | Responsive from 320px to 4K, no overlap                                                                                     | [Testing Strategy](./testing-strategy.md) (the overlap-axe gate)                                                                              |
 | 10  | WAI-ARIA, keyboard navigable, WCAG AA                                                                                       | [Testing Strategy](./testing-strategy.md) (zero-violation axe gate)                                                                           |
 | 11  | Session identity: tokens, one tab, one room per browser, 4001/4002                                                          | [Joining a Session](./joining-a-session.md), [Troubleshooting](./troubleshooting.md), [Security Model](./security-model.md)                   |

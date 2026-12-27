@@ -4,7 +4,7 @@ title: Roles and permissions
 
 # Roles and Permissions
 
-> **Last verified:** 2026-11-26 against commit `4dd98ef`.
+> **Last verified:** 2026-12-27 against commit `27c59d6`.
 > Enforcement pointers at the bottom name where each rule lives in code.
 
 ## Two axes, not four roles
@@ -99,7 +99,8 @@ before the permission check, because it is a malformed request rather than a pow
 ### Auto-reveal
 
 With auto-reveal on, the round reveals itself the moment **every online voter** has cast a
-card (at least one voter required). Offline voters and spectators are not waited on. The round
+card (at least one voter required), or when the synchronized countdown reaches zero. Offline
+voters and spectators are not waited on. The round
 is recorded exactly once — the same guard covers a manual reveal that races the automatic one.
 
 ## Who sees what
