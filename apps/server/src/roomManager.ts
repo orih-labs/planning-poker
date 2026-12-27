@@ -563,11 +563,29 @@ export class RoomManager {
         if (room.timer.remaining <= 1) {
             room.timer.remaining = 0;
             room.timer.isRunning = false;
+            this.autoRevealOnExpiry(room);
             return room;
         }
 
         room.timer.remaining -= 1;
         return room;
+    }
+
+    /**
+     * Reveals the active story when a countdown expires with auto-reveal on.
+     *
+     * Mirrors `revealVotes`: the round is recorded once, and an already revealed
+     * round or a room without an active story is left untouched.
+     *
+     * @param room - The room whose countdown just reached zero.
+     */
+    private autoRevealOnExpiry(room: RoomState): void {
+        if (!room.autoReveal || room.votesRevealed || !room.stories[room.currentStoryIndex]) {
+            return;
+        }
+
+        room.votesRevealed = true;
+        this.recordRound(room);
     }
 
     /**

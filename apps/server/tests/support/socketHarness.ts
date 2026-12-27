@@ -17,6 +17,7 @@ export interface SentMessage {
         roomState?: {
             hostId: string;
             id: string;
+            votesRevealed: boolean;
             participants: {
                 id: string;
                 isAdmin: boolean;
