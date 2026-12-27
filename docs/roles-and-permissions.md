@@ -4,7 +4,7 @@ title: Roles and permissions
 
 # Roles and Permissions
 
-> **Last verified:** 2026-12-27 against commit `27c59d6`.
+> **Last verified:** 2026-12-27 against commit `292634a`.
 > Enforcement pointers at the bottom name where each rule lives in code.
 
 ## Two axes, not four roles
@@ -102,6 +102,9 @@ With auto-reveal on, the round reveals itself the moment **every online voter** 
 card (at least one voter required), or when the synchronized countdown reaches zero. Offline
 voters and spectators are not waited on. The round
 is recorded exactly once — the same guard covers a manual reveal that races the automatic one.
+Opening a fresh round (resetting the votes, switching or deleting the active story, changing
+the deck) clears the votes and rewinds the countdown, so a countdown only ever expires the
+round it was started for.
 
 ## Who sees what
 

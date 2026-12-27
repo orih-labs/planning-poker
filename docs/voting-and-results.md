@@ -4,7 +4,7 @@ title: Voting and results
 
 # Voting and Results
 
-> **Last verified:** 2026-12-27 against commit `27c59d6`.
+> **Last verified:** 2026-12-27 against commit `292634a`.
 
 How a round flows, what the statistics mean, and what the room keeps.
 
@@ -44,8 +44,9 @@ switches the room to the next story.
 
 - Presets of 30, 60, 120 and 300 seconds, or any duration from 5 s to 1 h (default 60 s).
 - Everyone sees the countdown; only admins get the start/pause/reset controls.
-- Switching the active story clears the in-flight votes and resets the timer; changing the estimation deck also clears the votes and rewinds the countdown; deleting the last story clears the votes and stops a running timer. Resetting the votes rewinds the countdown to its configured duration, and deleting the **active** story promotes the story that takes its place (or the previous one) and starts a fresh round — only the active story carries the `estimating` badge.
+- Every path that opens a **fresh round** — resetting the votes, switching the active story, deleting the **active** story, changing the estimation deck — clears the in-flight votes and rewinds the countdown to its configured duration, stopped. A new round never inherits the previous round's countdown, so a leftover expiry can never reveal it. Deleting the active story promotes the story that takes its place (or the previous one); deleting the last story clears the votes and stops a running timer. Only the active story carries the `estimating` badge.
 - When the countdown reaches zero with auto-reveal on, the active round reveals automatically — the same state change as a manual reveal, recorded once. With auto-reveal off the timer only stops; a round already revealed is left untouched.
+- A manual reveal leaves a running countdown alone: it keeps ticking to zero, and that expiry is a no-op on the already revealed round. A paused countdown stays where it stopped and never expires.
 
 ## The statistics
 
