@@ -1,7 +1,7 @@
-# PlanItPoker devcontainer — Node 24 + cached Playwright OS dependencies.
+# PlanItPoker devcontainer — Node 26 + cached Playwright OS dependencies.
 # Pre-installs Chromium system deps at image build time so `postCreateCommand`
 # only downloads browser binaries (fast, version-locked to the e2e workspace).
-FROM mcr.microsoft.com/devcontainers/javascript-node:5-24-bookworm
+FROM mcr.microsoft.com/devcontainers/javascript-node:5-26-bookworm
 
 USER root
 

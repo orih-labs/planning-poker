@@ -4,7 +4,7 @@ title: Onboarding
 
 # Onboarding
 
-> **Last verified:** 2026-11-26 against commit `4dd98ef`.
+> **Last verified:** 2026-12-26 against commit `25cabf3`.
 > The authoritative command list is [`TOOLS.md`](https://github.com/brunoanhaia/planning-poker/blob/main/TOOLS.md)
 > and the contribution process is
 > [`CONTRIBUTING.md`](https://github.com/brunoanhaia/planning-poker/blob/main/CONTRIBUTING.md);
@@ -12,7 +12,7 @@ title: Onboarding
 
 ## First hour
 
-1. **Prerequisites**: Node 24 (the repo is developed on the 24.x LTS line; the devcontainer
+1. **Prerequisites**: Node 26 (the repo is developed on the 26.x LTS line; the devcontainer
    pins it) and npm.
 2. **Install and build the contract**: `npm ci`, then `npm run build:shared`. The apps consume
    `@planitpoker/shared` from its compiled `dist/` — skipping this build is the number-one
@@ -26,7 +26,7 @@ title: Onboarding
 5. **Run the suites once before touching anything**, so you know the baseline:
    `npm run test`, `npm run lint`.
 
-The devcontainer gives you the same environment in one command: Node 24, forwarded ports
+The devcontainer gives you the same environment in one command: Node 26, forwarded ports
 5000/5173, pinned `npm ci`, the shared build and Playwright Chromium with its OS dependencies
 baked in.
 

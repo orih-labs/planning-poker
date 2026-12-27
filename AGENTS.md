@@ -29,7 +29,7 @@ Voting rounds live on `Story.rounds` as append-only revealed snapshots, capped b
 ## Development
 
 There is **no** root `npm run dev` script: the server and the client are separate processes. The command reference lists both invocations, the dev ports, the `/ws` proxy and the devcontainer setup.
-The devcontainer pins a Node 24 LTS (Long Term Support) image, the same major as the prod Dockerfiles, because client vitest/jsdom+undici is broken on Node 20.19 workers.
+The devcontainer pins a Node 26 LTS (Long Term Support) image, the same major as the prod Dockerfiles, because client vitest/jsdom+undici is broken on Node 20.19 workers.
 
 ## Build
 
@@ -127,7 +127,7 @@ rules.
 
 Primary path is **containers**, with the build context at the repo root. The command reference has the `.env` copy step and the compose invocation.
 
-- **Server image**: `apps/server/Dockerfile` (Node 24 multi-stage, `HEALTHCHECK` on `/api/health`, runs `node dist/index.js` as the `node` user).
+- **Server image**: `apps/server/Dockerfile` (Node 26 multi-stage, `HEALTHCHECK` on `/api/health`, runs `node dist/index.js` as the `node` user).
 - **Client image**: `apps/client/Dockerfile` builds with Vite, and `VITE_WS_URL` may be baked in per environment. The compose stack omits it and relies on Nginx.
   The image carries a `HEALTHCHECK` on `/api/health` and runs `nginxinc/nginx-unprivileged:1.27-alpine` as the `nginx` user on `:8080`. Config lives in `apps/client/nginx.conf`.
 - **Nginx** serves the single-page app (SPA) with fallback to `index.html`, and proxies `/api/*` plus `/ws` (with `Upgrade`) to the `server` service.

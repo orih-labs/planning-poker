@@ -30,7 +30,7 @@ plan defines the contracts that gate must eventually assert.
 
 ## 2. Prerequisites
 
-- Node 24 (the repository is developed on 24.22.1) and `npm ci` at the root.
+- Node 26 (the repository is developed on 26.15.1) and `npm ci` at the root.
 - `npm run build:shared` — dependent workspaces consume `packages/shared/dist`.
 - Playwright Chromium: `npx playwright install chromium` (the build is pinned per version).
 - Ports 5000, 5173 and 8080 free. `ss -ltn | grep -E ':(5000|5173|8080)\b'` prints nothing.

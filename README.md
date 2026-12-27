@@ -10,7 +10,7 @@ the quick start and the map of where everything lives.**
 
 ## Quick start
 
-Prerequisites: Node.js 24 LTS and npm.
+Prerequisites: Node.js 26 LTS and npm.
 
 ```bash
 npm ci
@@ -26,7 +26,7 @@ including tests, lint, containers and chaos, is [`TOOLS.md`](./TOOLS.md).
 npm run test           # every workspace with tests; e2e auto-starts both dev servers
 ```
 
-The devcontainer gives the same environment in one command — Node 24 LTS, forwarded ports
+The devcontainer gives the same environment in one command — Node 26 LTS, forwarded ports
 5000/5173, the shared build and Playwright Chromium: open the folder in VS Code and choose
 **Reopen in Container**.
 
