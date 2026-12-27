@@ -554,6 +554,141 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
         expect(rm.getRoom(roomId)!.timer).toBeNull();
     });
 
+    it('rewinds the countdown when the estimation deck changes', () => {
+        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
+        makeHostVoter(roomId, hostId);
+        rm.addStory(roomId, hostId, 'Story 1');
+        rm.startTimer(roomId, hostId, 90);
+        rm.tickTimer(roomId);
+        rm.tickTimer(roomId);
+        expect(rm.getRoom(roomId)!.timer?.remaining).toBe(88);
+
+        rm.changeDeck(roomId, hostId, 'tshirt');
+
+        const room = rm.getRoom(roomId)!;
+        expect(room.timer?.remaining).toBe(90);
+        expect(room.timer?.isRunning).toBe(false);
+    });
+
+    /** Ticks the active countdown the given number of times. */
+    const tick = (roomId: string, times = 5): void => {
+        for (let index = 0; index < times; index += 1) {
+            rm.tickTimer(roomId);
+        }
+    };
+
+    /**
+     * Opens a room with a 5 s countdown running under auto-reveal, one vote cast
+     * by default and two seconds already ticked off, so a test can prove what a
+     * transition or an expiry does to the round.
+     */
+    const openCountdownRound = (
+        options: { stories?: number; autoReveal?: boolean; vote?: boolean } = {}
+    ) => {
+        const { stories = 1, autoReveal = true, vote = true } = options;
+        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
+        const bobId = rm.joinRoom(roomId, 'Bob', '🎨', '#3b82f6')!.participant!.id;
+        makeHostVoter(roomId, hostId);
+        for (let index = 0; index < stories; index += 1) {
+            rm.addStory(roomId, hostId, `Story ${index + 1}`);
+        }
+        if (autoReveal) {
+            rm.toggleAutoReveal(roomId, hostId);
+        }
+        if (vote) {
+            rm.submitVote(roomId, hostId, 5);
+        }
+        rm.startTimer(roomId, hostId, 5);
+        tick(roomId, 2);
+        return { hostId, roomId, bobId };
+    };
+
+    /** Ticks the leftover countdown out and asserts the fresh round stayed untouched. */
+    const expectFreshRound = (roomId: string, remaining = 5) => {
+        tick(roomId);
+        const room = rm.getRoom(roomId)!;
+        expect(room.votesRevealed).toBe(false);
+        expect(room.timer?.remaining).toBe(remaining);
+        expect(room.timer?.isRunning).toBe(false);
+        expect(room.stories[room.currentStoryIndex]?.rounds ?? []).toHaveLength(0);
+        return room;
+    };
+
+    it('never auto-reveals the fresh round after a deck change mid-countdown', () => {
+        const { hostId, roomId } = openCountdownRound();
+
+        rm.changeDeck(roomId, hostId, 'tshirt');
+
+        expectFreshRound(roomId);
+    });
+
+    it('never auto-reveals the fresh round after a story switch mid-countdown', () => {
+        const { hostId, roomId, bobId } = openCountdownRound({ stories: 2 });
+
+        rm.setCurrentStory(roomId, hostId, 1);
+
+        const room = expectFreshRound(roomId);
+        expect(room.currentStoryIndex).toBe(1);
+        expect(room.stories[0].rounds).toHaveLength(0);
+        expect(rm.submitVote(roomId, bobId, 8)).not.toBeNull();
+    });
+
+    it('never auto-reveals the fresh round after resetting votes mid-countdown', () => {
+        const { hostId, roomId } = openCountdownRound();
+
+        rm.resetVotes(roomId, hostId);
+
+        expectFreshRound(roomId);
+    });
+
+    it('rewinds a countdown left running when the first story is added', () => {
+        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
+        rm.toggleAutoReveal(roomId, hostId);
+        rm.startTimer(roomId, hostId, 5);
+        tick(roomId, 2);
+
+        rm.addStory(roomId, hostId, 'First story');
+
+        const room = expectFreshRound(roomId);
+        expect(room.stories).toHaveLength(1);
+    });
+
+    it('never auto-reveals the promoted story after deleting the active one mid-countdown', () => {
+        const { hostId, roomId } = openCountdownRound({ stories: 2 });
+        const activeStoryId = rm.getRoom(roomId)!.stories[0].id;
+
+        rm.deleteStory(roomId, hostId, activeStoryId);
+
+        const room = expectFreshRound(roomId);
+        expect(room.stories.map((story) => story.title)).toEqual(['Story 2']);
+    });
+
+    it('never expires a countdown paused at one second', () => {
+        const { hostId, roomId } = openCountdownRound();
+        tick(roomId, 2);
+        expect(rm.getRoom(roomId)!.timer?.remaining).toBe(1);
+
+        rm.pauseTimer(roomId, hostId);
+
+        expectFreshRound(roomId, 1);
+    });
+
+    it('leaves a running countdown counting after a manual reveal', () => {
+        const { hostId, roomId } = openCountdownRound();
+
+        rm.revealVotes(roomId, hostId);
+        expect(rm.getRoom(roomId)!.timer).toMatchObject({ isRunning: true, remaining: 3 });
+
+        tick(roomId, 3);
+
+        const room = rm.getRoom(roomId)!;
+        expect(room.votesRevealed).toBe(true);
+        expect(room.timer?.remaining).toBe(0);
+        expect(room.timer?.isRunning).toBe(false);
+        // The expiry found the round already revealed, so no second snapshot.
+        expect(room.stories[0].rounds).toHaveLength(1);
+    });
+
     it('stops a running countdown when the session ends', () => {
         const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
 
@@ -565,6 +700,98 @@ describe('RoomManager Administrator Suite Unit Tests', () => {
         expect(timer?.isRunning).toBe(false);
         // The remaining time stays visible in the summary instead of jumping.
         expect(timer?.remaining).toBe(59);
+    });
+
+    it('reveals the votes and records one round when the timer expires with auto-reveal on', () => {
+        const { hostId, roomId, bobId } = openCountdownRound();
+
+        // Bob has not voted, so the round is still hidden at expiry.
+        tick(roomId, 3);
+
+        const room = rm.getRoom(roomId)!;
+        expect(room.votesRevealed).toBe(true);
+        expect(room.timer?.remaining).toBe(0);
+        expect(room.timer?.isRunning).toBe(false);
+        const story = room.stories[0];
+        expect(story.rounds).toHaveLength(1);
+        expect(story.rounds[0].votes.map((vote) => vote.vote)).toEqual([5]);
+        // A manual reveal after the automatic one is a no-op.
+        rm.revealVotes(roomId, hostId);
+        expect(room.stories[0].rounds).toHaveLength(1);
+
+        // Bob's vote was refused once the countdown revealed the round.
+        expect(rm.submitVote(roomId, bobId, 8)).toBeNull();
+    });
+
+    it('does not auto-reveal an ended session when a stale tick reaches expiry', () => {
+        const { hostId, roomId } = openCountdownRound();
+        rm.endSession(roomId, hostId);
+
+        // Simulate a tick already in flight when the session closed.
+        const room = rm.getRoom(roomId)!;
+        room.timer!.isRunning = true;
+        room.timer!.remaining = 1;
+        rm.tickTimer(roomId);
+
+        expect(room.votesRevealed).toBe(false);
+        expect(room.stories[0].rounds).toHaveLength(0);
+        expect(room.timer?.remaining).toBe(0);
+        expect(room.timer?.isRunning).toBe(false);
+    });
+
+    it('only stops the countdown when the timer expires with auto-reveal off', () => {
+        const { roomId, bobId } = openCountdownRound({ autoReveal: false });
+
+        tick(roomId, 3);
+
+        const room = rm.getRoom(roomId)!;
+        expect(room.votesRevealed).toBe(false);
+        expect(room.timer?.remaining).toBe(0);
+        expect(room.timer?.isRunning).toBe(false);
+        expect(room.stories[0].rounds).toHaveLength(0);
+        // The round is still open, so the late vote counts.
+        expect(rm.submitVote(roomId, bobId, 8)).not.toBeNull();
+    });
+
+    it('adds no second round when the countdown expires after a full-vote auto-reveal', () => {
+        const { roomId, bobId } = openCountdownRound();
+        rm.submitVote(roomId, bobId, 8);
+        expect(rm.getRoom(roomId)!.votesRevealed).toBe(true);
+
+        tick(roomId, 3);
+
+        const room = rm.getRoom(roomId)!;
+        expect(room.votesRevealed).toBe(true);
+        expect(room.timer?.remaining).toBe(0);
+        expect(room.timer?.isRunning).toBe(false);
+        expect(room.stories[0].rounds).toHaveLength(1);
+    });
+
+    it('does not throw or duplicate a round when the timer expires with no votes', () => {
+        const { hostId, roomId } = openCountdownRound({ vote: false });
+
+        tick(roomId, 3);
+
+        const room = rm.getRoom(roomId)!;
+        expect(room.votesRevealed).toBe(true);
+        expect(room.timer?.remaining).toBe(0);
+        expect(room.timer?.isRunning).toBe(false);
+        expect(room.stories[0].rounds).toHaveLength(1);
+        rm.revealVotes(roomId, hostId);
+        expect(room.stories[0].rounds).toHaveLength(1);
+    });
+
+    it('leaves a room without an active story untouched when the timer expires', () => {
+        const { hostId, roomId } = rm.createRoom('Alice', '🚀', '#6366f1')!;
+        rm.toggleAutoReveal(roomId, hostId);
+        rm.startTimer(roomId, hostId, 5);
+
+        tick(roomId);
+
+        const room = rm.getRoom(roomId)!;
+        expect(room.votesRevealed).toBe(false);
+        expect(room.timer?.isRunning).toBe(false);
+        expect(room.stories).toEqual([]);
     });
 
     it('clears the accepted estimate and reopens the story when null is accepted', () => {
