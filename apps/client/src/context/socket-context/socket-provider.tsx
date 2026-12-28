@@ -193,7 +193,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const entryInFlightRef = useRef<null | 'create' | 'join'>(null);
     const wasConnectedRef = useRef(false);
     const browserOfflineRef = useRef(false);
-    const connectRef = useRef<null | ((resetWaking?: boolean) => void)>(null);
+    const connectRef = useRef<null | ((countAttempt?: boolean, resetWaking?: boolean) => void)>(
+        null
+    );
     /**
      * Room of the most recent join attempt.
      *
@@ -634,14 +636,10 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }, WAKE_GRACE_MS);
         };
 
-        const connect = (resetWaking = false) => {
+        const connect = (countAttempt = false, resetWaking = false) => {
             if (reconnectTimeout) {
                 clearTimeout(reconnectTimeout);
                 reconnectTimeout = null;
-            }
-            if (resetWaking) {
-                clearWakingTimeout();
-                setConnectionStatus(wasConnectedRef.current ? 'reconnecting' : 'connecting');
             }
             if (!isMounted) {
                 return;
@@ -655,6 +653,13 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     socketRef.current.readyState === WebSocket.CONNECTING)
             ) {
                 return;
+            }
+            if (resetWaking) {
+                clearWakingTimeout();
+                setConnectionStatus(wasConnectedRef.current ? 'reconnecting' : 'connecting');
+            }
+            if (countAttempt) {
+                reconnectAttemptRef.current += 1;
             }
 
             const wsUrl = resolveSocketUrl({
@@ -824,8 +829,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     ) {
                         return;
                     }
-                    reconnectAttemptRef.current += 1;
-                    connect();
+                    connect(true);
                 }, reconnectDelay(attempt));
             };
 
@@ -869,11 +873,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
             reportDialing();
             scheduleWaking();
-            if (socketRef.current?.readyState === WebSocket.CONNECTING) {
-                return;
-            }
-            reconnectAttemptRef.current += 1;
-            connect();
+            connect(true);
         };
 
         window.addEventListener('offline', handleOffline);
@@ -1150,8 +1150,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             // Closing a socket that is still connecting can throw; the fresh
             // dial below is what matters.
         }
-        reportDialing();
-        connectRef.current?.(true);
+        connectRef.current?.(false, true);
     }, [clearCheckRoomTimeout, resolveEntry]);
 
     /** Asks the server to drop every participant who is no longer connected. */
