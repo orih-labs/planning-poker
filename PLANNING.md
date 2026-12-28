@@ -64,6 +64,8 @@ Do not move an issue to `Done` manually while its PR is still open. The built-in
 
 Bug reports use the repository's `S1`–`S4` criticality: map `S1 → P0`, `S2 → P1`, `S3 → P2`, `S4 → P3`.
 
+**Precedence:** a committed milestone wins over the `S1`–`S4` mapping. An issue assigned to the current milestone is `P1` even when its criticality maps lower (`S3`/`S4`); keep the milestone commitment and note the disagreement in a comment rather than lowering the priority. The opposite also holds: removing the milestone makes the criticality mapping apply again.
+
 ### Size
 
 `XS` = under 1 hour, no behavior change; `S` = about half a day, one area; `M` = 1–2 days, multiple files and tests; `L` = 3–5 days, needs a short design note; `XL` = more than 5 days, must be split before starting. Size is for intake and planning, not an estimate of record. Story points from a planning-poker session are optional; add an `Estimate` number field only if the team decides to track them, never as a duplicate of `Size`.
@@ -149,8 +151,10 @@ Blocking issues, external decisions, rollout or compatibility risks.
 - **Issue Type** classifies the work: `Bug`, `Feature` or `Task`.
 - Use a **parent issue + sub-issues** for an epic only when it spans several independently deliverable PRs. Maximum two levels: parent epic → sub-issues. A checklist is enough for small work.
 - Use GitHub's **blocked by / blocking** issue dependencies (or explicit comments when the token cannot set them) instead of burying dependencies in prose.
-- The existing architecture/replatform issue `#112` is the reference example of a parent with phased deliverables; phase issues (`#105`, `#107`, `#93`, `#94`, `#91`) belong to its milestone, not to a second tracking system.
+- The existing architecture/replatform issue `#112` is the reference example of a parent with phased deliverables; its phase work belongs to its milestone, not to a second tracking system.
+- When a planned requirement is superseded by a larger initiative, **fold it into the parent** as an explicit checklist item (keeping its testable acceptance criteria) and close the standalone issue with a comment naming the parent. Do not leave superseded issues open in the backlog.
 - Do not open a "tracking issue" that duplicates the parent issue and sub-issues.
+- Bot-maintained control issues (for example Renovate's `Dependency Dashboard`) are not backlog items: leave them open and out of the project — no Priority, Size or Status.
 
 ## 6. Agent workflow
 
