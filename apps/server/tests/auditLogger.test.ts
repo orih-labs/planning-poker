@@ -64,6 +64,10 @@ describe('formatAuditRecord', () => {
 
         expect(created.roomId).toBe('VAT');
         expect(promoted.roomId).toBe(created.roomId);
+        expect(
+            formatAuditRecord({ action: 'room.created', outcome: 'allowed', roomId: ' vatqwvr6 ' })
+                .roomId
+        ).toBe('VAT');
         expect(JSON.stringify(created)).not.toContain('VATQWVR6');
     });
 });

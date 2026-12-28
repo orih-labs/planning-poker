@@ -42,6 +42,10 @@ export interface AuditRecord {
 /** Room-code prefix kept for correlation; the full code is the join secret. */
 const ROOM_ID_PREFIX_LENGTH = 3;
 
+/** Normalizes a room code so every entry for a room correlates to one prefix. */
+const normalizeRoomId = (roomId: string): string =>
+    roomId.trim().toUpperCase().slice(0, ROOM_ID_PREFIX_LENGTH);
+
 /**
  * Formats an audit entry as a single-line JSON record.
  *
@@ -58,7 +62,7 @@ export const formatAuditRecord = (entry: AuditEntry): AuditRecord => ({
     action: entry.action,
     at: new Date().toISOString(),
     outcome: entry.outcome,
-    roomId: entry.roomId ? entry.roomId.slice(0, ROOM_ID_PREFIX_LENGTH) : null,
+    roomId: entry.roomId ? normalizeRoomId(entry.roomId) : null,
     userId: entry.userId ?? null,
 });
 
