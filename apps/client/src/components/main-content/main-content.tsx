@@ -11,6 +11,7 @@ import { Navbar } from '../navbar/navbar';
 import { ParticipantsPanel } from '../participants-panel/participants-panel';
 import { RoomSettingsModal } from '../room-settings-modal/room-settings-modal';
 import { RoomSetup } from '../room-setup/room-setup';
+import { SessionRestoring } from '../session-restoring/session-restoring';
 import { StoryBacklog } from '../story-backlog/story-backlog';
 
 /** Horizontal rhythm between the room panels, in grid columns. */
@@ -38,8 +39,15 @@ export interface MainContentProps {
  * a single panel: the admin settings modal and the "removed from session" notice.
  */
 export const MainContent: React.FC<MainContentProps> = ({ colorMode, onToggleColorMode }) => {
-    const { clearError, clearKickedMessage, error, isConnected, kickedMessage, roomState } =
-        useSocket();
+    const {
+        clearError,
+        clearKickedMessage,
+        error,
+        isConnected,
+        kickedMessage,
+        roomState,
+        storedRoomStatus,
+    } = useSocket();
     const { t } = useTranslation();
     const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -47,7 +55,10 @@ export const MainContent: React.FC<MainContentProps> = ({ colorMode, onToggleCol
 
     const renderContent = () => {
         if (!roomState) {
-            return <Home />;
+            // A reloaded tab holds a seat until the server confirms or refuses
+            // it; drawing the lobby meanwhile would flash it at a participant
+            // who is still in the room.
+            return storedRoomStatus === 'restoring' ? <SessionRestoring /> : <Home />;
         }
         if (!roomState.isEnded && roomState.stories.length === 0) {
             return (

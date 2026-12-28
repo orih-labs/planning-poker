@@ -13,9 +13,11 @@ export type ConnectionStatus = 'connected' | 'connecting' | 'offline' | 'reconne
  * State of the room the browser remembers from a previous visit.
  *
  * `checking` holds the lobby entry actions until the server confirms the room
- * still exists; `gone` means the record and its tokens were dropped.
+ * still exists; `restoring` means this tab held a seat before a reload and the
+ * shell waits for the server to hand it back; `gone` means the record and its
+ * tokens were dropped.
  */
-export type StoredRoomStatus = 'checking' | 'exists' | 'gone' | 'none';
+export type StoredRoomStatus = 'checking' | 'exists' | 'gone' | 'none' | 'restoring';
 
 /** Everything a screen needs to talk to the room over the WebSocket session. */
 export interface SocketContextValue {
@@ -55,7 +57,7 @@ export interface SocketContextValue {
     roomState: null | RoomState;
     setCurrentStory: (index: number) => void;
     startTimer: (duration?: number) => void;
-    /** Whether the room remembered from a previous visit still exists. */
+    /** State of the room remembered from a previous visit, including a seat being restored. */
     storedRoomStatus: StoredRoomStatus;
     submitVote: (vote: number | string) => void;
     toggleAutoReveal: () => void;

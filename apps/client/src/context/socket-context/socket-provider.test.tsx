@@ -211,6 +211,172 @@ describe('SocketProvider reconnection', () => {
         });
     });
 
+    it('asks the server for the stored seat on connect after a reload', () => {
+        localStorage.setItem('planit_active_room', 'ROOM01');
+        localStorage.setItem('planit_room_token:ROOM01', 'tok');
+        sessionStorage.setItem('planit_session_token', 'tok');
+        sessionStorage.setItem(
+            'planit_session_seat',
+            JSON.stringify({
+                avatar: '🦊',
+                color: '#000000',
+                name: 'Ana',
+                roomId: 'ROOM01',
+                userId: 'u1',
+            })
+        );
+        renderProbe();
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('restoring');
+
+        const socket = FakeWebSocket.instances[0];
+        act(() => {
+            socket.open();
+        });
+
+        expect(JSON.parse(socket.sent[0])).toEqual({
+            payload: {
+                avatar: '🦊',
+                color: '#000000',
+                name: 'Ana',
+                roomId: 'ROOM01',
+                sessionToken: 'tok',
+                userId: 'u1',
+            },
+            type: 'JOIN_ROOM',
+        });
+    });
+
+    it('records the seat once the room is entered', () => {
+        renderProbe();
+        enterRoom();
+
+        expect(JSON.parse(sessionStorage.getItem('planit_session_seat') ?? '{}')).toEqual({
+            avatar: '🦊',
+            color: '#000000',
+            name: 'Ana',
+            roomId: 'ROOM01',
+            userId: 'u1',
+        });
+    });
+
+    it('drops the stored seat when the restored seat is rejected', () => {
+        localStorage.setItem('planit_active_room', 'ROOM01');
+        localStorage.setItem('planit_room_token:ROOM01', 'tok');
+        sessionStorage.setItem('planit_session_token', 'tok');
+        sessionStorage.setItem(
+            'planit_session_seat',
+            JSON.stringify({
+                avatar: '🦊',
+                color: '#000000',
+                name: 'Ana',
+                roomId: 'ROOM01',
+                userId: 'u1',
+            })
+        );
+        renderProbe();
+        const socket = FakeWebSocket.instances[0];
+        act(() => {
+            socket.open();
+        });
+
+        act(() => {
+            socket.receive({
+                payload: { code: 'NO_SESSION', message: 'Session expired.' },
+                type: 'ERROR',
+            });
+        });
+
+        expect(screen.getByText('lobby')).toBeInTheDocument();
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('none');
+        expect(sessionStorage.getItem('planit_session_token')).toBeNull();
+        expect(sessionStorage.getItem('planit_session_seat')).toBeNull();
+        expect(localStorage.getItem('planit_active_room')).toBeNull();
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBeNull();
+    });
+
+    it('refuses the seat when the server answers with another participant', () => {
+        localStorage.setItem('planit_active_room', 'ROOM01');
+        localStorage.setItem('planit_room_token:ROOM01', 'tok');
+        sessionStorage.setItem('planit_session_token', 'tok');
+        sessionStorage.setItem(
+            'planit_session_seat',
+            JSON.stringify({
+                avatar: '🦊',
+                color: '#000000',
+                name: 'Ana',
+                roomId: 'ROOM01',
+                userId: 'u1',
+            })
+        );
+        renderProbe();
+        const socket = FakeWebSocket.instances[0];
+        act(() => {
+            socket.open();
+        });
+        act(() => {
+            socket.receive({ payload: { sessionToken: 'tok2', userId: 'u2' }, type: 'SESSION' });
+        });
+        act(() => {
+            socket.receive({
+                payload: {
+                    currentUserId: 'u2',
+                    roomState: { ...room, participants: [{ ...participant, id: 'u2' }] },
+                },
+                type: 'ROOM_STATE',
+            });
+        });
+
+        expect(screen.getByText('lobby')).toBeInTheDocument();
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('none');
+        expect(sessionStorage.getItem('planit_session_seat')).toBeNull();
+        expect(sessionStorage.getItem('planit_session_token')).toBeNull();
+        expect(localStorage.getItem('planit_active_room')).toBeNull();
+    });
+
+    it('lands on the lobby but keeps the seat when the room refuses the restore', () => {
+        localStorage.setItem('planit_active_room', 'ROOM01');
+        localStorage.setItem('planit_room_token:ROOM01', 'tok');
+        sessionStorage.setItem('planit_session_token', 'tok');
+        sessionStorage.setItem(
+            'planit_session_seat',
+            JSON.stringify({
+                avatar: '🦊',
+                color: '#000000',
+                name: 'Ana',
+                roomId: 'ROOM01',
+                userId: 'u1',
+            })
+        );
+        renderProbe();
+        const socket = FakeWebSocket.instances[0];
+        act(() => {
+            socket.open();
+        });
+
+        act(() => {
+            socket.receive({
+                payload: { code: 'ROOM_LOCKED', message: 'Room locked.' },
+                type: 'ERROR',
+            });
+        });
+
+        expect(screen.getByText('lobby')).toBeInTheDocument();
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('none');
+        expect(sessionStorage.getItem('planit_session_token')).toBe('tok');
+        expect(sessionStorage.getItem('planit_session_seat')).not.toBeNull();
+    });
+
+    it('forgets the seat when the user leaves, so a reload opens the lobby', () => {
+        renderProbe();
+        enterRoom();
+
+        act(() => {
+            screen.getByRole('button', { name: 'leave' }).click();
+        });
+
+        expect(sessionStorage.getItem('planit_session_seat')).toBeNull();
+    });
+
     it('reuses the stored room token from a fresh tab', () => {
         // A second tab of the same browser has an empty session storage but the
         // room token local storage kept, so it must rebind the same participant.

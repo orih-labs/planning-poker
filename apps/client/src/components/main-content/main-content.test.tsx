@@ -186,6 +186,17 @@ describe('MainContent', () => {
         expect(socket.clearError).toHaveBeenCalled();
     });
 
+    it('waits on the restoring screen instead of the lobby while a reloaded seat is claimed', () => {
+        vi.spyOn(SocketContextModule, 'useSocket').mockReturnValue(
+            createMockSocketValue({ roomState: null, storedRoomStatus: 'restoring' })
+        );
+
+        const screen = renderMainContent();
+
+        expect(screen.getByText('Restoring your session…')).toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: 'Create Session' })).not.toBeInTheDocument();
+    });
+
     it('shows the setup screen and the roster to an admin when the backlog is empty', () => {
         vi.spyOn(SocketContextModule, 'useSocket').mockReturnValue(
             createMockSocketValue({ roomState: { ...mockRoomState, stories: [] } })
