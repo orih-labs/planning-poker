@@ -1,5 +1,5 @@
 import { ROOM_SWITCHED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE } from '@planitpoker/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     boot,
@@ -234,6 +234,7 @@ describe('Room switching without a token', () => {
 
 describe('Reload seat restore', () => {
     it('refuses a restore whose token no longer proves a seat', () => {
+        const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
         const { connect } = boot();
 
         const host = connect();
@@ -254,6 +255,14 @@ describe('Reload seat restore', () => {
         expect(lastMessage(reloaded, 'SESSION')).toBeUndefined();
         // The roster still holds only the host: no ghost row from the reload.
         expect(lastMessage(host, 'ROOM_STATE')?.payload.roomState?.participants).toHaveLength(1);
+        const records = log.mock.calls.map((call) => JSON.parse(String(call[0])));
+        expect(records).toContainEqual(
+            expect.objectContaining({
+                action: 'join.rejected.restore-token-stale',
+                outcome: 'denied',
+            })
+        );
+        log.mockRestore();
 
         // The same dead token typed in by hand is still admitted as a new seat.
         send(reloaded, 'JOIN_ROOM', { name: 'Alice', roomId });
