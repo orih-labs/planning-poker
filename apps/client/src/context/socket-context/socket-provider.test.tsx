@@ -1259,6 +1259,77 @@ describe('SocketProvider reconnection', () => {
         expect(FakeWebSocket.instances).toHaveLength(2);
     });
 
+    it('reconnects a restored seat through the jittered backoff', () => {
+        randomSpy.mockReturnValue(0.5);
+        seedStoredSeat();
+        const socket = openSocket();
+        act(() => {
+            socket.receive({
+                payload: { currentUserId: 'u1', roomState: room },
+                type: 'ROOM_STATE',
+            });
+        });
+
+        act(() => {
+            socket.drop();
+        });
+        act(() => {
+            vi.advanceTimersByTime(reconnectDelay(0) - 1);
+        });
+        expect(FakeWebSocket.instances).toHaveLength(1);
+
+        act(() => {
+            vi.advanceTimersByTime(1);
+        });
+        const second = FakeWebSocket.instances[1];
+        expect(second).toBeDefined();
+        act(() => {
+            second.open();
+        });
+        expect(JSON.parse(second.sent[0])).toEqual({
+            payload: {
+                avatar: '🦊',
+                color: '#000000',
+                name: 'Ana',
+                roomId: 'ROOM01',
+                sessionToken: 'tok',
+                userId: 'u1',
+            },
+            type: 'JOIN_ROOM',
+        });
+    });
+
+    it('keeps asking for the stored seat when the restore drops mid-flight', () => {
+        randomSpy.mockReturnValue(0.5);
+        seedStoredSeat();
+        const socket = openSocket();
+
+        act(() => {
+            socket.drop();
+        });
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('restoring');
+
+        act(() => {
+            vi.advanceTimersByTime(reconnectDelay(0));
+        });
+        const second = FakeWebSocket.instances[1];
+        act(() => {
+            second.open();
+        });
+        expect(JSON.parse(second.sent[0])).toEqual({
+            payload: {
+                avatar: '🦊',
+                color: '#000000',
+                name: 'Ana',
+                restore: true,
+                roomId: 'ROOM01',
+                sessionToken: 'tok',
+                userId: 'u1',
+            },
+            type: 'JOIN_ROOM',
+        });
+    });
+
     it('keeps the wake deadline across failed reconnect attempts', () => {
         renderProbe();
 
