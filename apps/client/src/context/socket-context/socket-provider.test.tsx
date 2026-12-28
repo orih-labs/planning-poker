@@ -319,6 +319,33 @@ describe('SocketProvider reconnection', () => {
         expect(localStorage.getItem('planit_active_room')).toBeNull();
     });
 
+    it('accepts a manual join answered while a restore was still pending', () => {
+        seedStoredSeat();
+        const socket = openSocket();
+        act(() => {
+            screen.getByRole('button', { name: 'join-other' }).click();
+        });
+        act(() => {
+            socket.receive({
+                payload: {
+                    currentUserId: 'u9',
+                    roomState: {
+                        ...room,
+                        id: 'ROOM02',
+                        participants: [{ ...participant, id: 'u9' }],
+                    },
+                },
+                type: 'ROOM_STATE',
+            });
+        });
+
+        expect(screen.getByTestId('room-id')).toHaveTextContent('ROOM02');
+        expect(screen.getByTestId('user-id')).toHaveTextContent('u9');
+        expect(JSON.parse(sessionStorage.getItem('planit_session_seat') ?? '{}').roomId).toBe(
+            'ROOM02'
+        );
+    });
+
     it('drops the stored seat when the room refuses the restore', () => {
         seedStoredSeat();
         const socket = openSocket();

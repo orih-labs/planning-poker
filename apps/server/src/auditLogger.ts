@@ -4,6 +4,7 @@ export type AuditAction =
     | 'join.rejected.banned'
     | 'join.rejected.room-full'
     | 'join.rejected.room-not-found'
+    | 'join.rejected.restore-token-stale'
     | 'join.rejected.rate-limited'
     | 'join.rejected.token-missing'
     | 'message.throttled'

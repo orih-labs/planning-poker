@@ -58,8 +58,10 @@ const eraseKey = (key: string): void => {
 };
 
 /** Guards a stored string against the limits the server accepts on join. */
-const isStoredText = (value: unknown, maxLength: number): value is string =>
-    typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
+const isStoredText = (value: unknown, maxLength?: number): value is string =>
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    (maxLength === undefined || value.length <= maxLength);
 
 /** Guards the parsed record against a value the server would reject. */
 const isSessionSeat = (value: unknown): value is SessionSeat => {
@@ -72,7 +74,7 @@ const isSessionSeat = (value: unknown): value is SessionSeat => {
         isStoredText(record.color, MAX_COLOR_LENGTH) &&
         isStoredText(record.name, MAX_NAME_LENGTH) &&
         isStoredText(record.roomId, MAX_NAME_LENGTH) &&
-        isStoredText(record.userId, MAX_NAME_LENGTH)
+        isStoredText(record.userId)
     );
 };
 
