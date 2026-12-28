@@ -4,7 +4,7 @@ title: Decisions
 
 # Decisions
 
-> **Last verified:** 2026-12-28 against commit `90fc417`.
+> **Last verified:** 2026-12-28 against commit `39cfccb`.
 > Short records of the choices that shaped the system — each entry says what was chosen, why,
 > and what it costs. The code comments cited below are the primary sources.
 
