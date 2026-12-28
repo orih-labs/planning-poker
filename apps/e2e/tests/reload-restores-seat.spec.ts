@@ -18,7 +18,7 @@ test.describe('Reload restores the seat', () => {
                 const flags = window as unknown as { sawLobby?: boolean };
                 flags.sawLobby = false;
                 const watch = () => {
-                    if (document.getElementById('profile-display-name')) {
+                    if (document.body?.innerText.includes('Create or Join a Room')) {
                         flags.sawLobby = true;
                     }
                 };
@@ -54,10 +54,10 @@ test.describe('Reload restores the seat', () => {
             });
             await voterPage.reload();
 
-            await expect(voterPage.locator('#profile-display-name')).toBeVisible({
-                timeout: 10000,
-            });
-            await expect(voterPage.getByText(/That session no longer exists/)).toBeVisible();
+            await expect(
+                voterPage.getByRole('heading', { name: '2. Create or Join a Room' })
+            ).toBeVisible({ timeout: 10000 });
+            await expect(voterPage.getByText(/No active room session/)).toBeVisible();
             await expect.poll(() => readSeat(voterPage)).toBeNull();
             await expect
                 .poll(() =>
