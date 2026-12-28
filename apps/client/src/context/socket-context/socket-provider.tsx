@@ -873,7 +873,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
             reportDialing();
             scheduleWaking();
-            connect(true);
+            connect();
         };
 
         window.addEventListener('offline', handleOffline);
@@ -1150,8 +1150,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             // Closing a socket that is still connecting can throw; the fresh
             // dial below is what matters.
         }
+        reportDialing();
         connectRef.current?.(false, true);
-    }, [clearCheckRoomTimeout, resolveEntry]);
+    }, [clearCheckRoomTimeout, reportDialing, resolveEntry]);
 
     /** Asks the server to drop every participant who is no longer connected. */
     const clearOfflineParticipants = useCallback(() => {
