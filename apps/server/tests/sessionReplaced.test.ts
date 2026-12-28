@@ -231,3 +231,32 @@ describe('Room switching without a token', () => {
         expect(leftRoom?.participants.map((it) => it.id)).not.toContain(leftParticipantId);
     });
 });
+
+describe('Reload seat restore', () => {
+    it('refuses a restore whose token no longer proves a seat', () => {
+        const { connect } = boot();
+
+        const host = connect();
+        send(host, 'CREATE_ROOM', { name: 'Alice' });
+        const roomId = roomIdOf(host);
+
+        const reloaded = connect();
+        send(reloaded, 'JOIN_ROOM', {
+            name: 'Alice',
+            restore: true,
+            roomId,
+            sessionToken: 'a-token-the-server-never-issued',
+        });
+
+        // The reloaded tab is told its session is gone instead of being seated
+        // under a fresh identity.
+        expect(lastMessage(reloaded, 'ERROR')?.payload.code).toBe('NO_SESSION');
+        expect(lastMessage(reloaded, 'SESSION')).toBeUndefined();
+        // The roster still holds only the host: no ghost row from the reload.
+        expect(lastMessage(host, 'ROOM_STATE')?.payload.roomState?.participants).toHaveLength(1);
+
+        // The same dead token typed in by hand is still admitted as a new seat.
+        send(reloaded, 'JOIN_ROOM', { name: 'Alice', roomId });
+        expect(lastMessage(reloaded, 'SESSION')).toBeDefined();
+    });
+});

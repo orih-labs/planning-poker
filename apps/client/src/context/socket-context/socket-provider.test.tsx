@@ -94,6 +94,7 @@ const Probe = () => {
     const {
         connectionStatus,
         createRoom,
+        currentUserId,
         error,
         joinRoom,
         leaveRoom,
@@ -109,6 +110,8 @@ const Probe = () => {
             <span data-testid="connection">{connectionStatus}</span>
             <span data-testid="pending">{pendingEntry ?? 'none'}</span>
             <span data-testid="stored-room">{storedRoomStatus}</span>
+            <span data-testid="room-id">{roomState?.id ?? ''}</span>
+            <span data-testid="user-id">{currentUserId ?? ''}</span>
             <button onClick={leaveRoom} type="button">
                 leave
             </button>
@@ -247,6 +250,7 @@ describe('SocketProvider reconnection', () => {
                 avatar: '🦊',
                 color: '#000000',
                 name: 'Ana',
+                restore: true,
                 roomId: 'ROOM01',
                 sessionToken: 'tok',
                 userId: 'u1',
@@ -310,7 +314,7 @@ describe('SocketProvider reconnection', () => {
         expect(localStorage.getItem('planit_active_room')).toBeNull();
     });
 
-    it('lands on the lobby but keeps the seat when the room refuses the restore', () => {
+    it('drops the stored seat when the room refuses the restore', () => {
         seedStoredSeat();
         const socket = openSocket();
 
@@ -323,8 +327,58 @@ describe('SocketProvider reconnection', () => {
 
         expect(screen.getByText('lobby')).toBeInTheDocument();
         expect(screen.getByTestId('stored-room')).toHaveTextContent('none');
-        expect(sessionStorage.getItem('planit_session_token')).toBe('tok');
-        expect(sessionStorage.getItem('planit_session_seat')).not.toBeNull();
+        expect(sessionStorage.getItem('planit_session_token')).toBeNull();
+        expect(sessionStorage.getItem('planit_session_seat')).toBeNull();
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBeNull();
+    });
+
+    it('accepts the next explicit join after a refused restore', () => {
+        seedStoredSeat();
+        const socket = openSocket();
+        act(() => {
+            socket.receive({
+                payload: { code: 'ROOM_LOCKED', message: 'Room locked.' },
+                type: 'ERROR',
+            });
+        });
+
+        act(() => {
+            screen.getByRole('button', { name: 'join-other' }).click();
+        });
+        act(() => {
+            socket.receive({
+                payload: { currentUserId: 'u9', roomState: { ...room, id: 'ROOM02' } },
+                type: 'ROOM_STATE',
+            });
+        });
+
+        expect(screen.getByTestId('room-id')).toHaveTextContent('ROOM02');
+        expect(screen.getByTestId('user-id')).toHaveTextContent('u9');
+    });
+
+    it('answers a queued join on reconnect instead of the stored seat', () => {
+        seedStoredSeat();
+        const first = openSocket();
+        act(() => {
+            first.drop();
+        });
+        act(() => {
+            vi.advanceTimersByTime(2000);
+        });
+        const second = FakeWebSocket.instances[1];
+
+        act(() => {
+            screen.getByRole('button', { name: 'join-other' }).click();
+        });
+        act(() => {
+            second.open();
+        });
+
+        const joins = second.sent
+            .map((raw: string): { payload: { roomId: string }; type: string } => JSON.parse(raw))
+            .filter((message) => message.type === 'JOIN_ROOM');
+        expect(joins).toHaveLength(1);
+        expect(joins[0].payload.roomId).toBe('ROOM02');
     });
 
     it('forgets the seat when the user leaves, so a reload opens the lobby', () => {
