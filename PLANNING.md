@@ -169,10 +169,10 @@ gh auth refresh -s project
 ### Discover the project and field IDs
 
 ```bash
-gh project list --owner orih-labs --format json --jq '.[] | {number, title, url}'
+gh project list --owner orih-labs --format json --jq '.projects[] | {number, title, url}'
 PROJECT_NUMBER=<number>
 PROJECT_ID=$(gh project list --owner orih-labs --format json \
-  --jq ".[] | select(.number == $PROJECT_NUMBER) | .id")
+  --jq ".projects[] | select(.number == $PROJECT_NUMBER) | .id")
 gh project field-list "$PROJECT_NUMBER" --owner orih-labs --format json
 ```
 
