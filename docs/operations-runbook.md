@@ -28,8 +28,9 @@ the 10 s start period) is marked unhealthy.
 
 ## The audit log
 
-One structured JSON line per security-relevant action, keyed by **room and user identifiers
-only** — no display name, no token, no vote is ever written:
+One structured JSON line per security-relevant action, keyed by **room-code prefix and user
+identifier only** — the room id is truncated to three characters because the full code is the
+join secret; no display name, no token, no vote is ever written:
 
 | Action                                                                                     | Recorded when                                                    |
 | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |

@@ -68,7 +68,7 @@ rebuild before the dev servers — and the unit suites — see it.
 | `banService.ts`         | The 5-minute kick bar on tokens, participant ids and browser profiles                                                                                          |
 | `connectionLimiter.ts`  | Per-address socket ceiling on the handshake                                                                                                                    |
 | `throttle.ts`           | Per-socket message allowance                                                                                                                                   |
-| `auditLogger.ts`        | One structured JSON line per security-relevant action — room and user ids only                                                                                 |
+| `auditLogger.ts`        | One structured JSON line per security-relevant action — room-code prefix and user id only                                                                      |
 | `validation.ts`         | The zod schema every inbound payload passes before domain logic                                                                                                |
 | `clientIdentity.ts`     | The `HttpOnly` browser cookie a kick can name                                                                                                                  |
 | `cloudflare.ts`         | The real client address behind Cloudflare, honored only from published ranges                                                                                  |
