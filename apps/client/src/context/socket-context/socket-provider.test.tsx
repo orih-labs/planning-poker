@@ -1208,6 +1208,19 @@ describe('SocketProvider reconnection', () => {
         expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
     });
 
+    it('keeps a manual retry offline while the browser reports offline', () => {
+        renderProbe();
+        act(() => {
+            window.dispatchEvent(new Event('offline'));
+        });
+        act(() => {
+            screen.getByRole('button', { name: 'retry' }).click();
+        });
+
+        expect(screen.getByTestId('connection')).toHaveTextContent('offline');
+        expect(FakeWebSocket.instances).toHaveLength(1);
+    });
+
     it('resets the retry counter after a successful connection', () => {
         randomSpy.mockReturnValue(1);
         renderProbe();

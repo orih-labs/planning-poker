@@ -1127,7 +1127,10 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
      * the connection effect.
      */
     const retryConnection = useCallback(() => {
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (
+            browserOfflineRef.current ||
+            (typeof navigator !== 'undefined' && navigator.onLine === false)
+        ) {
             setConnectionStatus('offline');
             return;
         }
