@@ -4,6 +4,11 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nProvider } from '../../i18n/i18n-provider';
+import {
+    MAX_RECONNECT_ATTEMPTS,
+    RECONNECT_MAX_DELAY_MS,
+    reconnectDelay,
+} from '../../utils/reconnect-backoff';
 import { SocketProvider } from './socket-provider';
 import { useSocket } from './use-socket';
 
@@ -187,8 +192,12 @@ const openSocket = (): FakeWebSocket => {
 };
 
 describe('SocketProvider reconnection', () => {
+    let randomSpy: { mockReturnValue: (value: number) => void };
+
     beforeEach(() => {
         vi.useFakeTimers();
+        // Worst-case jitter keeps the timing assertions deterministic.
+        randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
         FakeWebSocket.instances = [];
         vi.stubGlobal('WebSocket', FakeWebSocket);
         sessionStorage.clear();
@@ -197,6 +206,7 @@ describe('SocketProvider reconnection', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+        vi.restoreAllMocks();
         vi.unstubAllGlobals();
     });
 
@@ -1117,6 +1127,88 @@ describe('SocketProvider reconnection', () => {
             second.open();
         });
         expect(screen.getByTestId('connection')).toHaveTextContent('connected');
+    });
+
+    it('stops retrying after the attempt cap and lets the user retry', () => {
+        randomSpy.mockReturnValue(1);
+        renderProbe();
+        act(() => {
+            FakeWebSocket.instances[0].open();
+        });
+
+        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
+            act(() => {
+                FakeWebSocket.instances[attempt].drop();
+            });
+            act(() => {
+                vi.advanceTimersByTime(reconnectDelay(attempt));
+            });
+        }
+
+        expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
+
+        act(() => {
+            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS].drop();
+        });
+        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
+
+        act(() => {
+            vi.advanceTimersByTime(RECONNECT_MAX_DELAY_MS * 2);
+        });
+        act(() => {
+            window.dispatchEvent(new Event('offline'));
+            window.dispatchEvent(new Event('online'));
+        });
+        expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
+
+        act(() => {
+            screen.getByRole('button', { name: 'retry' }).click();
+        });
+        expect(FakeWebSocket.instances).toHaveLength(2 + MAX_RECONNECT_ATTEMPTS);
+        expect(screen.getByTestId('connection')).toHaveTextContent('reconnecting');
+
+        act(() => {
+            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS + 1].open();
+        });
+        expect(screen.getByTestId('connection')).toHaveTextContent('connected');
+    });
+
+    it('resets the retry counter after a successful connection', () => {
+        randomSpy.mockReturnValue(1);
+        renderProbe();
+
+        act(() => {
+            FakeWebSocket.instances[0].drop();
+        });
+        act(() => {
+            vi.advanceTimersByTime(reconnectDelay(0));
+        });
+        act(() => {
+            FakeWebSocket.instances[1].open();
+        });
+        act(() => {
+            FakeWebSocket.instances[1].drop();
+        });
+        act(() => {
+            vi.advanceTimersByTime(reconnectDelay(0));
+        });
+
+        expect(FakeWebSocket.instances).toHaveLength(3);
+    });
+
+    it('dials immediately when the browser comes back online', () => {
+        randomSpy.mockReturnValue(1);
+        renderProbe();
+
+        act(() => {
+            FakeWebSocket.instances[0].drop();
+        });
+        expect(FakeWebSocket.instances).toHaveLength(1);
+
+        act(() => {
+            window.dispatchEvent(new Event('online'));
+        });
+        expect(FakeWebSocket.instances).toHaveLength(2);
     });
 
     it('keeps the wake deadline across failed reconnect attempts', () => {

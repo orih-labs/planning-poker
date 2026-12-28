@@ -18,6 +18,7 @@ import { Translate } from '../../i18n/i18n-context';
 import { useTranslation } from '../../i18n/use-translation';
 import { forgetActiveRoom, readActiveRoom, rememberActiveRoom } from '../../utils/active-room';
 import { chunkStoriesForImport, ImportableStory } from '../../utils/bulk-import';
+import { MAX_RECONNECT_ATTEMPTS, reconnectDelay } from '../../utils/reconnect-backoff';
 import {
     forgetSessionSeat,
     forgetSessionToken,
@@ -33,9 +34,6 @@ import {
     SocketContextValue,
     StoredRoomStatus,
 } from './socket-context';
-
-/** Reconnection delay applied whenever the socket drops. */
-const RECONNECT_DELAY_MS = 2000;
 
 /**
  * How long the lobby waits for a stored-room check before falling back to the
@@ -183,6 +181,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const [errorNotice, setErrorNotice] = useState<ErrorNotice | null>(null);
     const [isKicked, setIsKicked] = useState(false);
     const socketRef = useRef<null | WebSocket>(null);
+    const reconnectAttemptRef = useRef(0);
     const sessionTokenRef = useRef<null | string>(null);
     const roomStateRef = useRef<null | RoomState>(null);
     const currentUserIdRef = useRef<null | string>(null);
@@ -628,12 +627,18 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     return;
                 }
                 setConnectionStatus((current) =>
-                    current === 'connected' || current === 'offline' ? current : 'waking'
+                    current === 'connected' || current === 'offline' || current === 'failed'
+                        ? current
+                        : 'waking'
                 );
             }, WAKE_GRACE_MS);
         };
 
         const connect = () => {
+            if (reconnectTimeout) {
+                clearTimeout(reconnectTimeout);
+                reconnectTimeout = null;
+            }
             if (!isMounted) {
                 return;
             }
@@ -663,6 +668,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     return;
                 }
                 clearWakingTimeout();
+                reconnectAttemptRef.current = 0;
                 wasConnectedRef.current = true;
                 setConnectionStatus('connected');
                 setErrorNotice(null);
@@ -790,6 +796,13 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     setConnectionStatus('offline');
                     return;
                 }
+                const attempt = reconnectAttemptRef.current;
+                if (attempt >= MAX_RECONNECT_ATTEMPTS) {
+                    clearWakingTimeout();
+                    setConnectionStatus('failed');
+                    return;
+                }
+                reconnectAttemptRef.current = attempt + 1;
                 reportDialing();
                 // Re-check the remembered room after the reconnect, so a room
                 // that disappeared while the socket was down is not offered.
@@ -801,7 +814,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     if (isMounted) {
                         connect();
                     }
-                }, RECONNECT_DELAY_MS);
+                }, reconnectDelay(attempt));
             };
 
             ws.onerror = (err) => {
@@ -835,6 +848,10 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
             if (socketRef.current?.readyState === WebSocket.OPEN) {
                 setConnectionStatus('connected');
+                return;
+            }
+            // A terminal failure stays until the user retries or reloads.
+            if (reconnectAttemptRef.current >= MAX_RECONNECT_ATTEMPTS) {
                 return;
             }
             reportDialing();
@@ -1108,6 +1125,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         resolveEntry();
         clearCheckRoomTimeout();
         checkedRoomIdRef.current = null;
+        reconnectAttemptRef.current = 0;
         socketRef.current = null;
         try {
             socket?.close();
