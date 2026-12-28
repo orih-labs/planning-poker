@@ -1197,15 +1197,15 @@ describe('SocketProvider reconnection', () => {
         });
         expect(FakeWebSocket.instances).toHaveLength(2);
 
-        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
+        for (let attempt = 1; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
             act(() => {
-                FakeWebSocket.instances[attempt + 1].drop();
+                FakeWebSocket.instances[attempt].drop();
             });
             act(() => {
                 vi.advanceTimersByTime(reconnectDelay(attempt));
             });
         }
-        expect(FakeWebSocket.instances).toHaveLength(2 + MAX_RECONNECT_ATTEMPTS);
+        expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
     });
 
     it('resets the retry counter after a successful connection', () => {

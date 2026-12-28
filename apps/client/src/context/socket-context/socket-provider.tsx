@@ -873,7 +873,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
             reportDialing();
             scheduleWaking();
-            connect();
+            connect(true);
         };
 
         window.addEventListener('offline', handleOffline);
@@ -1150,6 +1150,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             // Closing a socket that is still connecting can throw; the fresh
             // dial below is what matters.
         }
+        // Report even when connect() bails on an in-flight socket.
         reportDialing();
         connectRef.current?.(false, true);
     }, [clearCheckRoomTimeout, reportDialing, resolveEntry]);
