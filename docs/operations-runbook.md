@@ -4,7 +4,7 @@ title: Operations runbook
 
 # Operations Runbook
 
-> **Last verified:** 2026-11-26 against commit `4dd98ef`.
+> **Last verified:** 2026-12-28 against commit `32d9e4f`.
 
 How to run a deployment day to day. Everything here assumes one of the two shapes described
 in [Deploy with Docker](./deploy-with-docker.md) or [Hosted Test Deployment](./hosted-test-deployment.md).
@@ -28,8 +28,9 @@ the 10 s start period) is marked unhealthy.
 
 ## The audit log
 
-One structured JSON line per security-relevant action, keyed by **room and user identifiers
-only** — no display name, no token, no vote is ever written:
+One structured JSON line per security-relevant action, keyed by **room-code prefix and user
+identifier only** — the room id is truncated to three characters because the full code is the
+join secret; no display name, no token, no vote is ever written:
 
 | Action                                                                                     | Recorded when                                                    |
 | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |

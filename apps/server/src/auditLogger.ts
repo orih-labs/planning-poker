@@ -39,13 +39,21 @@ export interface AuditRecord {
     userId: string | null;
 }
 
+/** Room-code prefix kept for correlation; the full code is the join secret. */
+const ROOM_ID_PREFIX_LENGTH = 3;
+
+/** Normalizes a room code so every entry for a room correlates to one prefix. */
+const normalizeRoomId = (roomId: string): string =>
+    roomId.trim().toUpperCase().slice(0, ROOM_ID_PREFIX_LENGTH);
+
 /**
  * Formats an audit entry as a single-line JSON record.
  *
- * Only room and user identifiers are recorded — never a display name, an avatar,
- * a session token or a vote — so the log can be kept without retaining player
- * data. A missing identifier is emitted as `null` rather than dropped, so the
- * shape of a record never changes.
+ * Only a short room-code prefix and user identifiers are recorded — never the
+ * full room code, a display name, an avatar, a session token or a vote — so the
+ * log can be kept without retaining player data or a live join secret. A
+ * missing identifier is emitted as `null` rather than dropped, so the shape of
+ * a record never changes.
  *
  * @param entry - The audited action.
  * @returns The record, ready to be written to the log.
@@ -54,7 +62,7 @@ export const formatAuditRecord = (entry: AuditEntry): AuditRecord => ({
     action: entry.action,
     at: new Date().toISOString(),
     outcome: entry.outcome,
-    roomId: entry.roomId ?? null,
+    roomId: entry.roomId ? normalizeRoomId(entry.roomId) : null,
     userId: entry.userId ?? null,
 });
 

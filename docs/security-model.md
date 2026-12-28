@@ -4,7 +4,7 @@ title: Security model
 
 # Security Model
 
-> **Last verified:** 2026-11-26 against commit `4dd98ef`.
+> **Last verified:** 2026-12-28 against commit `32d9e4f`.
 > The full penetration report — findings, reproductions, and the abuse-test measurements — is
 > [`docs/security-review.md`](./security-review.md)
 > in the repository. This page is the model; that document is the evidence.
@@ -73,10 +73,10 @@ rather than against one.
 
 One structured JSON line per security-relevant action — room creation and its rejection, idle
 drops, kicks, promotions, host transfers, refused story indices, throttled sockets, refused
-joins, socket errors. **Room and user identifiers only**: no display name, no token, no vote ever reaches the
-log. The room identifier is a caveat: the room code _is_ the join key, so a log that is
-shipped or retained must be protected like a credential — it exposes which rooms existed
-and how to enter them, even though it holds no participant data.
+joins, socket errors. **Room-code prefix and user identifiers only**: no full room code, no
+display name, no token, no vote ever reaches the log. The room code _is_ the join key, so the
+record keeps only its first three characters for correlation and never enough of it to enter
+a room.
 
 ## Accepted risks, on the record
 

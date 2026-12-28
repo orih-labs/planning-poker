@@ -4,7 +4,7 @@ title: Architecture overview
 
 # Architecture Overview
 
-> **Last verified:** 2026-11-26 against commit `4dd98ef`.
+> **Last verified:** 2026-12-28 against commit `32d9e4f`.
 > The exact commands to build, test and run live in the repository: [`TOOLS.md`](https://github.com/brunoanhaia/planning-poker/blob/main/TOOLS.md).
 
 ## The shape
@@ -68,7 +68,7 @@ rebuild before the dev servers — and the unit suites — see it.
 | `banService.ts`         | The 5-minute kick bar on tokens, participant ids and browser profiles                                                                                          |
 | `connectionLimiter.ts`  | Per-address socket ceiling on the handshake                                                                                                                    |
 | `throttle.ts`           | Per-socket message allowance                                                                                                                                   |
-| `auditLogger.ts`        | One structured JSON line per security-relevant action — room and user ids only                                                                                 |
+| `auditLogger.ts`        | One structured JSON line per security-relevant action — room-code prefix and user id only                                                                      |
 | `validation.ts`         | The zod schema every inbound payload passes before domain logic                                                                                                |
 | `clientIdentity.ts`     | The `HttpOnly` browser cookie a kick can name                                                                                                                  |
 | `cloudflare.ts`         | The real client address behind Cloudflare, honored only from published ranges                                                                                  |
