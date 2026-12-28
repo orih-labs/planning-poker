@@ -4,7 +4,7 @@ title: Architecture overview
 
 # Architecture Overview
 
-> **Last verified:** 2026-12-28 against commit `32d9e4f`.
+> **Last verified:** 2026-12-28 against commit `a959a9a`.
 > The exact commands to build, test and run live in the repository: [`TOOLS.md`](https://github.com/brunoanhaia/planning-poker/blob/main/TOOLS.md).
 
 ## The shape
@@ -76,8 +76,8 @@ rebuild before the dev servers — and the unit suites — see it.
 ## Client map
 
 - **`context/socket-context/`** is the only place that talks to the socket: connection,
-  reconnection (2 s), token persistence, all intent senders, and notice translation. The
-  rest of the app calls intent functions and renders state. A connection banner announces the socket's state (connecting, reconnecting, offline, waking) in a polite live region.
+  reconnection (jittered exponential backoff, 10 attempts, 30 s cap), token persistence, all intent senders, and notice translation. The
+  rest of the app calls intent functions and renders state. A connection banner announces the socket's state (connecting, reconnecting, offline, waking, failed) in a polite live region.
 - **Components** are presentation-only, one per folder, with colocated hooks and utils.
 - **`i18n/`** owns the catalogs; every user-visible string is a key, and notices are stored
   as codes so they re-translate on a language switch.

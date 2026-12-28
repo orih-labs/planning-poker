@@ -4,7 +4,7 @@ title: Troubleshooting
 
 # Troubleshooting
 
-> **Last verified:** 2026-11-26 against commit `4dd98ef`.
+> **Last verified:** 2026-12-28 against commit `a959a9a`.
 
 Symptoms first, mechanics after. Every quoted message below is the exact text the
 application shows (English catalog).
@@ -13,10 +13,13 @@ application shows (English catalog).
 
 Before the symptoms, the model behind them:
 
-- **The client reconnects by itself.** A dropped socket is retried every 2 seconds. On
+- **The client reconnects by itself.** A dropped socket is retried with jittered exponential
+  backoff — the wait starts at up to 2 seconds and doubles up to a 30-second cap, so clients
+  that dropped together do not dial together — for at most ten attempts. A successful
+  connection resets the counter. On
   reconnect the browser re-sends `JOIN_ROOM` with the session token it holds, and the server
   rebinds the **same participant** — same seat, same role, refreshed name/avatar/color. You
-  do not lose your seat to a network blip. A banner announces the connection state — "Connecting to the server…", "Connection lost. Reconnecting…", "You are offline. Check your connection and retry.", "Waking the server. This can take up to a minute." — in a polite live region, and a create or join issued while the socket is down is queued and runs exactly once when it opens; a second click while the request is queued is ignored.
+  do not lose your seat to a network blip. A banner announces the connection state — "Connecting to the server…", "Connection lost. Reconnecting…", "You are offline. Check your connection and retry.", "Waking the server. This can take up to a minute." — in a polite live region; when the retry budget is exhausted it shows "Unable to reconnect. Reload the page to try again." with Reload and Retry buttons. A create or join issued while the socket is down is queued and runs exactly once when it opens; a second click while the request is queued is ignored.
 - **One token, two storages.** The session token lives in `sessionStorage`
   (`planit_session_token`) for the tab and in `localStorage`
   (`planit_room_token:<ROOM CODE>`) per room, so the same browser re-enters its existing
@@ -37,7 +40,8 @@ Before the symptoms, the model behind them:
 | "This session ended because the room was opened somewhere else in this browser."                                     | You confirmed opening a **different** room in the same browser (close code 4002). The old room's session was ended with your token.                                                                                         | Nothing to fix — the notice is the contract. Go back via the invite link if it was a mistake.                                              |
 | A dialog: "Another session is open — This browser is already in room {{roomId}}. Continuing here ends that session." | You tried to create or join a second room while one is active.                                                                                                                                                              | "Rejoin" returns to the existing room; the danger button ends it and continues with the new one.                                           |
 | "You have been removed from the session."                                                                            | An administrator kicked you. The bar holds your session token, your participant id and the browser identity cookie for a short window (`requirements.md`, FR 19).                                                           | Wait for the bar to lapse and re-enter — or ask the host. A client that discards all three is admitted as a newcomer (advisory by design). |
-| "Connection to server lost. Retrying..."                                                                             | The socket dropped; reconnection runs every 2 s.                                                                                                                                                                            | Wait. Your seat is marked offline, not removed — the token rebinds you.                                                                    |
+| "Connection lost. Reconnecting…"                                                                                     | The socket dropped; reconnection retries with jittered exponential backoff (up to 30 s) for at most ten attempts.                                                                                                           | Wait. Your seat is marked offline, not removed — the token rebinds you.                                                                    |
+| "Unable to reconnect. Reload the page to try again."                                                                 | The ten reconnect attempts were used up without an open socket.                                                                                                                                                             | Reload the page (or use Retry to start a fresh run); your session token still restores the same seat.                                      |
 | The room code is "not found"                                                                                         | Mistyped code (codes are 8 characters, case-insensitive, with `0`/`O` and `1`/`I` excluded so they can be read aloud), or the room was reclaimed after 24 h idle with everyone disconnected, or the host ended the session. | Re-check the code with the host. A mistyped code in the lobby never drops the token of the room you already had.                           |
 | "Room is locked. Try again when somebody leaves."                                                                    | The host locked the room to block new joins.                                                                                                                                                                                | Ask the host to unlock.                                                                                                                    |
 | "Room is full. Try again when somebody leaves."                                                                      | The room holds its cap — offline rows count towards it, so a departure does not free a slot until an admin clears the left rows.                                                                                            | Wait for someone to leave or be kicked.                                                                                                    |
