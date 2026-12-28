@@ -4,7 +4,7 @@ title: Security model
 
 # Security Model
 
-> **Last verified:** 2026-11-26 against commit `4dd98ef`.
+> **Last verified:** 2026-12-28 against commit `32d9e4f`.
 > The full penetration report — findings, reproductions, and the abuse-test measurements — is
 > [`docs/security-review.md`](./security-review.md)
 > in the repository. This page is the model; that document is the evidence.
