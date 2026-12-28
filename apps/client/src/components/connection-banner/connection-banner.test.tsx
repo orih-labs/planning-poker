@@ -34,4 +34,14 @@ describe('ConnectionBanner', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Connected to the server');
         expect(screen.queryByText('Connecting to the server')).toBeNull();
     });
+
+    it('offers a reload and a manual retry once retries are exhausted', () => {
+        renderBanner('failed');
+
+        expect(screen.getByRole('status')).toHaveTextContent(
+            'Unable to reconnect. Reload the page to try again.'
+        );
+        expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Retry now' })).toBeInTheDocument();
+    });
 });

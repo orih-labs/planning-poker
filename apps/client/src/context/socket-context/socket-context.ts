@@ -5,9 +5,11 @@ import { createContext } from 'react';
  * Transport state the client renders and announces.
  *
  * `waking` is the cold-start state: the socket has not opened within the grace
- * period, so the backend is probably asleep rather than merely slow.
+ * period, so the backend is probably asleep rather than merely slow. `failed`
+ * is terminal: the attempt cap was reached and only a manual action retries.
  */
-export type ConnectionStatus = 'connected' | 'connecting' | 'offline' | 'reconnecting' | 'waking';
+export type ConnectionStatus =
+    'connected' | 'connecting' | 'failed' | 'offline' | 'reconnecting' | 'waking';
 
 /**
  * State of the room the browser remembers from a previous visit.

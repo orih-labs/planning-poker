@@ -37,8 +37,10 @@ These are the contracts the new suites must assert.
 ### C1 — Connection lifecycle
 
 - The client exposes one explicit state: `connecting`, `connected`, `reconnecting`,
-  `offline` or `waking`.
+  `offline`, `waking` or the terminal `failed`.
 - The state is visible in the UI and announced through an `aria-live` region.
+- Reconnect delays follow jittered exponential backoff (capped at 30 s), reset on a
+  successful connection, and stop after ten attempts with a Reload affordance.
 - A create/join action is **never silently dropped**. If it is triggered before the socket is
   open, it is queued once and executed when the connection opens.
 - Double-clicking the action cannot create two rooms or two participants.
