@@ -9,6 +9,7 @@ This document covers **process**: branches, commits, pull requests, and review. 
 | Product behavior: roles, voting, limits, security, deployment | [`docs/`](./docs) — the source of truth, start at [`docs/index.md`](./docs/index.md) |
 | Install, run, devcontainers, testing                          | [`README.md`](./README.md) and [`TOOLS.md`](./TOOLS.md)                              |
 | Monorepo layout, exact commands, conventions, gotchas         | [`AGENTS.md`](./AGENTS.md)                                                           |
+| Planning, milestones, GitHub Projects and tracking rules      | [`PLANNING.md`](./PLANNING.md)                                                       |
 
 If something here disagrees with `AGENTS.md`, follow `AGENTS.md`.
 
