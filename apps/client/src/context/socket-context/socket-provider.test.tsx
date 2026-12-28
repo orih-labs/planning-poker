@@ -272,21 +272,26 @@ describe('SocketProvider reconnection', () => {
         });
     });
 
-    it('drops the stored seat when the restored seat is rejected', () => {
-        seedStoredSeat();
-        const socket = openSocket();
-
+    const rejectSocket = (socket: FakeWebSocket, code: string, message: string): void => {
         act(() => {
-            socket.receive({
-                payload: { code: 'NO_SESSION', message: 'Session expired.' },
-                type: 'ERROR',
-            });
+            socket.receive({ payload: { code, message }, type: 'ERROR' });
         });
+    };
 
+    const expectEmptySession = (): void => {
         expect(screen.getByText('lobby')).toBeInTheDocument();
         expect(screen.getByTestId('stored-room')).toHaveTextContent('none');
         expect(sessionStorage.getItem('planit_session_token')).toBeNull();
         expect(sessionStorage.getItem('planit_session_seat')).toBeNull();
+    };
+
+    it('drops the stored seat when the restored seat is rejected', () => {
+        seedStoredSeat();
+        const socket = openSocket();
+
+        rejectSocket(socket, 'NO_SESSION', 'Session expired.');
+
+        expectEmptySession();
         expect(localStorage.getItem('planit_active_room')).toBeNull();
         expect(localStorage.getItem('planit_room_token:ROOM01')).toBeNull();
     });
@@ -318,29 +323,16 @@ describe('SocketProvider reconnection', () => {
         seedStoredSeat();
         const socket = openSocket();
 
-        act(() => {
-            socket.receive({
-                payload: { code: 'ROOM_LOCKED', message: 'Room locked.' },
-                type: 'ERROR',
-            });
-        });
+        rejectSocket(socket, 'ROOM_LOCKED', 'Room locked.');
 
-        expect(screen.getByText('lobby')).toBeInTheDocument();
-        expect(screen.getByTestId('stored-room')).toHaveTextContent('none');
-        expect(sessionStorage.getItem('planit_session_token')).toBeNull();
-        expect(sessionStorage.getItem('planit_session_seat')).toBeNull();
+        expectEmptySession();
         expect(localStorage.getItem('planit_room_token:ROOM01')).toBeNull();
     });
 
     it('accepts the next explicit join after a refused restore', () => {
         seedStoredSeat();
         const socket = openSocket();
-        act(() => {
-            socket.receive({
-                payload: { code: 'ROOM_LOCKED', message: 'Room locked.' },
-                type: 'ERROR',
-            });
-        });
+        rejectSocket(socket, 'ROOM_LOCKED', 'Room locked.');
 
         act(() => {
             screen.getByRole('button', { name: 'join-other' }).click();
