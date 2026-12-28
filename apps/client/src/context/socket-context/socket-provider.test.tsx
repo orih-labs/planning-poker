@@ -158,6 +158,31 @@ const enterRoom = (): FakeWebSocket => {
     return socket;
 };
 
+const storedSeat = {
+    avatar: '🦊',
+    color: '#000000',
+    name: 'Ana',
+    roomId: 'ROOM01',
+    userId: 'u1',
+};
+
+/** Leaves the storages a reloaded tab finds, then mounts the provider. */
+const seedStoredSeat = (): void => {
+    localStorage.setItem('planit_active_room', 'ROOM01');
+    localStorage.setItem('planit_room_token:ROOM01', 'tok');
+    sessionStorage.setItem('planit_session_token', 'tok');
+    sessionStorage.setItem('planit_session_seat', JSON.stringify(storedSeat));
+    renderProbe();
+};
+
+const openSocket = (): FakeWebSocket => {
+    const socket = FakeWebSocket.instances[0];
+    act(() => {
+        socket.open();
+    });
+    return socket;
+};
+
 describe('SocketProvider reconnection', () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -212,26 +237,10 @@ describe('SocketProvider reconnection', () => {
     });
 
     it('asks the server for the stored seat on connect after a reload', () => {
-        localStorage.setItem('planit_active_room', 'ROOM01');
-        localStorage.setItem('planit_room_token:ROOM01', 'tok');
-        sessionStorage.setItem('planit_session_token', 'tok');
-        sessionStorage.setItem(
-            'planit_session_seat',
-            JSON.stringify({
-                avatar: '🦊',
-                color: '#000000',
-                name: 'Ana',
-                roomId: 'ROOM01',
-                userId: 'u1',
-            })
-        );
-        renderProbe();
+        seedStoredSeat();
         expect(screen.getByTestId('stored-room')).toHaveTextContent('restoring');
 
-        const socket = FakeWebSocket.instances[0];
-        act(() => {
-            socket.open();
-        });
+        const socket = openSocket();
 
         expect(JSON.parse(socket.sent[0])).toEqual({
             payload: {
@@ -260,24 +269,8 @@ describe('SocketProvider reconnection', () => {
     });
 
     it('drops the stored seat when the restored seat is rejected', () => {
-        localStorage.setItem('planit_active_room', 'ROOM01');
-        localStorage.setItem('planit_room_token:ROOM01', 'tok');
-        sessionStorage.setItem('planit_session_token', 'tok');
-        sessionStorage.setItem(
-            'planit_session_seat',
-            JSON.stringify({
-                avatar: '🦊',
-                color: '#000000',
-                name: 'Ana',
-                roomId: 'ROOM01',
-                userId: 'u1',
-            })
-        );
-        renderProbe();
-        const socket = FakeWebSocket.instances[0];
-        act(() => {
-            socket.open();
-        });
+        seedStoredSeat();
+        const socket = openSocket();
 
         act(() => {
             socket.receive({
@@ -295,24 +288,8 @@ describe('SocketProvider reconnection', () => {
     });
 
     it('refuses the seat when the server answers with another participant', () => {
-        localStorage.setItem('planit_active_room', 'ROOM01');
-        localStorage.setItem('planit_room_token:ROOM01', 'tok');
-        sessionStorage.setItem('planit_session_token', 'tok');
-        sessionStorage.setItem(
-            'planit_session_seat',
-            JSON.stringify({
-                avatar: '🦊',
-                color: '#000000',
-                name: 'Ana',
-                roomId: 'ROOM01',
-                userId: 'u1',
-            })
-        );
-        renderProbe();
-        const socket = FakeWebSocket.instances[0];
-        act(() => {
-            socket.open();
-        });
+        seedStoredSeat();
+        const socket = openSocket();
         act(() => {
             socket.receive({ payload: { sessionToken: 'tok2', userId: 'u2' }, type: 'SESSION' });
         });
@@ -334,24 +311,8 @@ describe('SocketProvider reconnection', () => {
     });
 
     it('lands on the lobby but keeps the seat when the room refuses the restore', () => {
-        localStorage.setItem('planit_active_room', 'ROOM01');
-        localStorage.setItem('planit_room_token:ROOM01', 'tok');
-        sessionStorage.setItem('planit_session_token', 'tok');
-        sessionStorage.setItem(
-            'planit_session_seat',
-            JSON.stringify({
-                avatar: '🦊',
-                color: '#000000',
-                name: 'Ana',
-                roomId: 'ROOM01',
-                userId: 'u1',
-            })
-        );
-        renderProbe();
-        const socket = FakeWebSocket.instances[0];
-        act(() => {
-            socket.open();
-        });
+        seedStoredSeat();
+        const socket = openSocket();
 
         act(() => {
             socket.receive({
