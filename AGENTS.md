@@ -3,6 +3,7 @@
 A compact source of truth for OpenCode sessions. Prefer this over README.md prose when the two disagree about config or scripts.
 Every command, script and per-workspace invocation lives in [`TOOLS.md`](./TOOLS.md); this file keeps the rules and conventions behind them.
 For the human-facing contribution process (branches, commits, pull requests), see [CONTRIBUTING](./CONTRIBUTING.md).
+For planning, milestones, GitHub Projects and how work is prioritized and tracked, see [PLANNING](./PLANNING.md).
 
 ## Identity
 
