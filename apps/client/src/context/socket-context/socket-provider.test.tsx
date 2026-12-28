@@ -1157,9 +1157,13 @@ describe('SocketProvider reconnection', () => {
         });
         act(() => {
             window.dispatchEvent(new Event('offline'));
+        });
+        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
+        act(() => {
             window.dispatchEvent(new Event('online'));
         });
         expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
+        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
 
         act(() => {
             screen.getByRole('button', { name: 'retry' }).click();
@@ -1171,6 +1175,37 @@ describe('SocketProvider reconnection', () => {
             FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS + 1].open();
         });
         expect(screen.getByTestId('connection')).toHaveTextContent('connected');
+    });
+
+    it('does not spend an attempt on a reconnect timer that fires while offline', () => {
+        randomSpy.mockReturnValue(1);
+        renderProbe();
+        act(() => {
+            FakeWebSocket.instances[0].open();
+        });
+        act(() => {
+            FakeWebSocket.instances[0].drop();
+            window.dispatchEvent(new Event('offline'));
+        });
+        act(() => {
+            vi.advanceTimersByTime(RECONNECT_MAX_DELAY_MS * 2);
+        });
+        expect(FakeWebSocket.instances).toHaveLength(1);
+
+        act(() => {
+            window.dispatchEvent(new Event('online'));
+        });
+        expect(FakeWebSocket.instances).toHaveLength(2);
+
+        for (let attempt = 1; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
+            act(() => {
+                FakeWebSocket.instances[attempt].drop();
+            });
+            act(() => {
+                vi.advanceTimersByTime(reconnectDelay(attempt));
+            });
+        }
+        expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
     });
 
     it('resets the retry counter after a successful connection', () => {

@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ConnectionStatus, SocketContext } from '../../context/socket-context/socket-context';
 import { I18nProvider } from '../../i18n/i18n-provider';
@@ -43,5 +43,37 @@ describe('ConnectionBanner', () => {
         );
         expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Retry now' })).toBeInTheDocument();
+    });
+
+    it('retries through the socket action and reloads the page', () => {
+        const retryConnection = vi.fn();
+        const reload = vi.fn();
+        const originalLocation = window.location;
+        Object.defineProperty(window, 'location', {
+            configurable: true,
+            value: { ...originalLocation, reload },
+        });
+        try {
+            render(
+                <SocketContext
+                    value={createMockSocketValue({ connectionStatus: 'failed', retryConnection })}
+                >
+                    <I18nProvider>
+                        <ConnectionBanner />
+                    </I18nProvider>
+                </SocketContext>
+            );
+
+            fireEvent.click(screen.getByRole('button', { name: 'Retry now' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+
+            expect(retryConnection).toHaveBeenCalledTimes(1);
+            expect(reload).toHaveBeenCalledTimes(1);
+        } finally {
+            Object.defineProperty(window, 'location', {
+                configurable: true,
+                value: originalLocation,
+            });
+        }
     });
 });

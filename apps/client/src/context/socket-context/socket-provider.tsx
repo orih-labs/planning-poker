@@ -193,7 +193,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const entryInFlightRef = useRef<null | 'create' | 'join'>(null);
     const wasConnectedRef = useRef(false);
     const browserOfflineRef = useRef(false);
-    const connectRef = useRef<null | (() => void)>(null);
+    const connectRef = useRef<null | ((resetWaking?: boolean) => void)>(null);
     /**
      * Room of the most recent join attempt.
      *
@@ -634,10 +634,14 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }, WAKE_GRACE_MS);
         };
 
-        const connect = () => {
+        const connect = (resetWaking = false) => {
             if (reconnectTimeout) {
                 clearTimeout(reconnectTimeout);
                 reconnectTimeout = null;
+            }
+            if (resetWaking) {
+                clearWakingTimeout();
+                setConnectionStatus(wasConnectedRef.current ? 'reconnecting' : 'connecting');
             }
             if (!isMounted) {
                 return;
@@ -802,7 +806,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     setConnectionStatus('failed');
                     return;
                 }
-                reconnectAttemptRef.current = attempt + 1;
+                // The attempt counts when it dials, not when it is scheduled, so
+                // an offline gap does not consume the budget.
                 reportDialing();
                 // Re-check the remembered room after the reconnect, so a room
                 // that disappeared while the socket was down is not offered.
@@ -811,9 +816,16 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 // attempt that fails quickly must not push `waking` out again.
                 scheduleWaking();
                 reconnectTimeout = setTimeout(() => {
-                    if (isMounted) {
-                        connect();
+                    if (
+                        !isMounted ||
+                        browserOfflineRef.current ||
+                        navigator.onLine === false ||
+                        reconnectAttemptRef.current >= MAX_RECONNECT_ATTEMPTS
+                    ) {
+                        return;
                     }
+                    reconnectAttemptRef.current += 1;
+                    connect();
                 }, reconnectDelay(attempt));
             };
 
@@ -837,7 +849,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             browserOfflineRef.current = true;
             clearWakingTimeout();
             if (isMounted) {
-                setConnectionStatus('offline');
+                // A terminal failure stays until the user retries or reloads.
+                setConnectionStatus((current) => (current === 'failed' ? current : 'offline'));
             }
         };
 
@@ -856,6 +869,10 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
             reportDialing();
             scheduleWaking();
+            if (socketRef.current?.readyState === WebSocket.CONNECTING) {
+                return;
+            }
+            reconnectAttemptRef.current += 1;
             connect();
         };
 
@@ -1134,8 +1151,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             // dial below is what matters.
         }
         reportDialing();
-        connectRef.current?.();
-    }, [clearCheckRoomTimeout, reportDialing, resolveEntry]);
+        connectRef.current?.(true);
+    }, [clearCheckRoomTimeout, resolveEntry]);
 
     /** Asks the server to drop every participant who is no longer connected. */
     const clearOfflineParticipants = useCallback(() => {
