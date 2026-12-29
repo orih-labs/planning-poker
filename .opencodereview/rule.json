@@ -26,7 +26,7 @@
             "merge_system_rule": true
         },
         {
-            "path": "apps/**",
+            "path": "apps/server/**",
             "rule": "Validate deployment assumptions against this repository's actual architecture (a single Node process whose in-memory rooms and session tokens share one lifecycle) before reporting multi-worker, scale-out or persistence scenarios; a topology this repository does not support is not a reachable failure scenario.",
             "merge_system_rule": true
         },

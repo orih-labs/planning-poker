@@ -8,7 +8,7 @@ Read automatically by OpenCode CLI (via `opencode.jsonc`) and kept in sync with 
 Verified false positive from OpenCodeReview (thread on `apps/server/src/joinAdmission.ts`, restore gate):
 
 - **[correctness]** (`**/*`) Check the `docs/` page that owns a behavior before reporting it as a bug; documented behavior is not a finding, and a page that contradicts the code is a documentation defect cited by path.
-- **[correctness]** (`apps/**`) Validate deployment assumptions against the actual architecture (single Node process, in-memory rooms and session tokens sharing one lifecycle) before reporting multi-worker, scale-out or persistence scenarios; an unsupported topology is not a reachable failure scenario.
+- **[correctness]** (`apps/server/**`) Validate deployment assumptions against the actual architecture (single Node process, in-memory rooms and session tokens sharing one lifecycle) before reporting multi-worker, scale-out or persistence scenarios; an unsupported topology is not a reachable failure scenario.
 - **[process]** (`**/*`) Anchor every finding to an exact line of the current code plus a concrete, reachable failure scenario; speculative chains must state their assumptions and lower their severity.
 - **[process]** (`**/*`) Missing test coverage is a suggestion for the review summary, not an inline correctness finding.
 
