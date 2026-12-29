@@ -296,6 +296,20 @@ describe('SocketProvider reconnection', () => {
         expect(localStorage.getItem('planit_room_token:ROOM01')).toBeNull();
     });
 
+    it('keeps a newer shared room token when a stale restore token is rejected', () => {
+        seedStoredSeat();
+        // Another tab reclaimed the seat after this tab stored `tok`, so its
+        // newer token is what the shared records now hold.
+        localStorage.setItem('planit_room_token:ROOM01', 'tok-newer');
+        const socket = openSocket();
+
+        rejectSocket(socket, 'NO_SESSION', 'Session expired.');
+
+        expectEmptySession();
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBe('tok-newer');
+        expect(localStorage.getItem('planit_active_room')).toBe('ROOM01');
+    });
+
     it('refuses the seat when the server answers with another participant', () => {
         seedStoredSeat();
         const socket = openSocket();
