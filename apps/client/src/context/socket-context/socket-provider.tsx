@@ -83,19 +83,24 @@ const persistRoomToken = (roomId: string, token: string): void => {
 };
 
 /**
- * True while the shared room record for `roomId` still names `token`.
+ * True while dropping the shared room records for `roomId` cannot cost another
+ * tab its session: the stored room token is absent, or still names `token`.
  *
  * `planit_room_token:<roomId>` and the active-room record are shared by every
- * tab of the browser, so a tab giving up a token it no longer owns must leave
- * them alone: another tab may have reclaimed the seat and written its own, and
- * wiping that record would cost it the session and make a later manual join
- * here mint a second participant instead of reclaiming the existing one.
+ * tab of the browser, so a tab giving up a token it no longer holds must leave
+ * them alone when they name someone else's: another tab may have reclaimed the
+ * seat and written its own token, and wiping that record would cost it the
+ * session and make a later manual join here mint a second participant. With no
+ * stored token at all, no tab holds the room, so the records are safe to drop.
  *
  * @param roomId Room whose shared record is being checked.
  * @param token Token this tab gave up, or `null` when it held none.
+ * @returns True when no tab's live token would be lost by clearing the record.
  */
-const ownsSharedRoomRecord = (roomId: string, token: null | string): boolean =>
-    localStorage.getItem(roomTokenKey(roomId)) === token;
+const sharedRoomRecordIsSafeToDrop = (roomId: string, token: null | string): boolean => {
+    const stored = localStorage.getItem(roomTokenKey(roomId));
+    return stored === null || stored === token;
+};
 
 /**
  * Token of the room this browser still holds, used to end that session when a
@@ -233,12 +238,15 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
      * Drops every stored binding for one room: this tab's session token, its
      * seat, and the shared room records (only while they still name the token
      * that failed, so another tab keeps its newer session).
+     *
+     * The single owner of dropping the shared records, active-room record
+     * included: callers pass the room and token they are giving up.
      */
-    const clearStoredSeat = useCallback((roomId: string, token: null | string) => {
+    const clearStoredSeat = useCallback((roomId: string | undefined, token: null | string) => {
         sessionTokenRef.current = null;
         forgetSessionToken();
         forgetSessionSeat();
-        if (ownsSharedRoomRecord(roomId, token)) {
+        if (roomId && sharedRoomRecordIsSafeToDrop(roomId, token)) {
             localStorage.removeItem(roomTokenKey(roomId));
             forgetActiveRoom(roomId);
         }
@@ -247,7 +255,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     /**
      * Drops the token this tab holds for the room it is in, in both storages.
      *
-     * Reads the room from the ref, so it must run before `releaseRoom`.
+     * Reads the room from the ref, so it must run before `releaseRoom`. The
+     * active-room record is deliberately left alone: its only caller is the
+     * switch-away close, where the room that took over owns that record.
      */
     const forgetStoredToken = useCallback(() => {
         // A tab restoring its seat has no room in memory yet; the stored seat
@@ -257,7 +267,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         sessionTokenRef.current = null;
         forgetSessionToken();
         forgetSessionSeat();
-        if (roomId && ownsSharedRoomRecord(roomId, token)) {
+        if (roomId && sharedRoomRecordIsSafeToDrop(roomId, token)) {
             localStorage.removeItem(roomTokenKey(roomId));
         }
     }, []);
@@ -289,16 +299,12 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const token = sessionTokenRef.current;
         restoreInFlightRef.current = false;
         restoreTokenRef.current = null;
-        // Checked before `forgetStoredToken` drops the shared room token.
-        if (roomId && ownsSharedRoomRecord(roomId, token)) {
-            forgetActiveRoom(roomId);
-        }
-        forgetStoredToken();
+        clearStoredSeat(roomId, token);
         releaseRoom();
         checkedRoomIdRef.current = null;
         clearCheckRoomTimeout();
         setStoredRoomStatus('none');
-    }, [clearCheckRoomTimeout, forgetStoredToken, releaseRoom]);
+    }, [clearCheckRoomTimeout, clearStoredSeat, releaseRoom]);
 
     const transmit = useCallback((type: WSMessageType, payload: unknown) => {
         socketRef.current?.send(JSON.stringify({ payload, type }));

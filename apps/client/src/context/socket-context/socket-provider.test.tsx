@@ -679,6 +679,24 @@ describe('SocketProvider reconnection', () => {
         expect(screen.getByTestId('stored-room')).toHaveTextContent('gone');
     });
 
+    it('drops a remembered room with no stored token when the preflight says it is gone', () => {
+        // Only the active-room record survived; with no room token in storage
+        // no tab holds the room, so this tab may clear the shared record.
+        localStorage.setItem('planit_active_room', 'ROOM01');
+        renderProbe();
+        const socket = openSocket();
+
+        act(() => {
+            socket.receive({
+                payload: { exists: false, roomId: 'ROOM01' },
+                type: 'ROOM_STATUS',
+            });
+        });
+
+        expect(localStorage.getItem('planit_active_room')).toBeNull();
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('gone');
+    });
+
     it('keeps the stored room when the preflight says it exists', () => {
         localStorage.setItem('planit_active_room', 'ROOM01');
         localStorage.setItem('planit_room_token:ROOM01', 'tok-room');
