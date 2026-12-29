@@ -236,20 +236,21 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     /**
      * Drops every stored binding for one room: this tab's session token, its
-     * seat, and the shared room records (only while they still name the token
-     * that failed, so another tab keeps its newer session).
-     *
-     * The single owner of dropping the shared records, active-room record
-     * included: callers pass the room and token they are giving up.
+     * seat, and the shared room records. A confirmed missing room has no seat
+     * to preserve; otherwise keep shared records that name a newer token.
      */
     const clearStoredSeat = useCallback(
-        (roomId: string | undefined, token: null | string, keepActiveRoom = false) => {
+        (
+            roomId: string | undefined,
+            token: null | string,
+            policy: 'keep-active-room' | 'match-token' | 'room-gone' = 'match-token'
+        ) => {
             sessionTokenRef.current = null;
             forgetSessionToken();
             forgetSessionSeat();
-            if (roomId && sharedRoomRecordIsSafeToDrop(roomId, token)) {
+            if (roomId && (policy === 'room-gone' || sharedRoomRecordIsSafeToDrop(roomId, token))) {
                 localStorage.removeItem(roomTokenKey(roomId));
-                if (!keepActiveRoom) {
+                if (policy !== 'keep-active-room') {
                     forgetActiveRoom(roomId);
                 }
             }
@@ -268,7 +269,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         // A tab restoring its seat has no room in memory yet; the stored seat
         // names the room whose records have to go.
         const roomId = roomStateRef.current?.id ?? readSessionSeat()?.roomId;
-        clearStoredSeat(roomId, sessionTokenRef.current, true);
+        clearStoredSeat(roomId, sessionTokenRef.current, 'keep-active-room');
     }, [clearStoredSeat]);
 
     /**
@@ -403,7 +404,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
             // The stored room is gone: drop the record and every token bound to
             // it, so the lobby no longer offers a session that cannot rejoin.
-            clearStoredSeat(payload.roomId, sessionTokenRef.current);
+            clearStoredSeat(payload.roomId, null, 'room-gone');
             lastJoinRoomIdRef.current = null;
             setStoredRoomStatus('gone');
         },
@@ -558,7 +559,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 attemptedRoomId !== null &&
                 attemptedRoomId === readActiveRoom();
             if (isStaleActiveRoom) {
-                clearStoredSeat(attemptedRoomId, sessionTokenRef.current);
+                clearStoredSeat(attemptedRoomId, null, 'room-gone');
                 lastJoinRoomIdRef.current = null;
                 checkedRoomIdRef.current = null;
                 clearCheckRoomTimeout();

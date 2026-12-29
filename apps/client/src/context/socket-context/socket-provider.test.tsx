@@ -697,10 +697,9 @@ describe('SocketProvider reconnection', () => {
         expect(screen.getByTestId('stored-room')).toHaveTextContent('gone');
     });
 
-    it('drops a remembered room with no stored token when the preflight says it is gone', () => {
-        // Only the active-room record survived; with no room token in storage
-        // no tab holds the room, so this tab may clear the shared record.
+    it('drops the shared room records when preflight finds the room gone in a fresh tab', () => {
         localStorage.setItem('planit_active_room', 'ROOM01');
+        localStorage.setItem('planit_room_token:ROOM01', 'tok-room');
         renderProbe();
         const socket = openSocket();
 
@@ -712,6 +711,7 @@ describe('SocketProvider reconnection', () => {
         });
 
         expect(localStorage.getItem('planit_active_room')).toBeNull();
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBeNull();
         expect(screen.getByTestId('stored-room')).toHaveTextContent('gone');
     });
 
@@ -738,12 +738,11 @@ describe('SocketProvider reconnection', () => {
         expect(screen.getByTestId('stored-room')).toHaveTextContent('exists');
     });
 
-    it('clears the active room when the join still reports it as not found', () => {
+    it('drops the shared room records when a fresh tab joins a room that disappeared', () => {
         // The room can disappear between the check and the join; the join
         // rejection is the fallback that still clears the record.
         localStorage.setItem('planit_active_room', 'ROOM01');
         localStorage.setItem('planit_room_token:ROOM01', 'tok-room');
-        sessionStorage.setItem('planit_session_token', 'tok-room');
         renderProbe();
         const socket = FakeWebSocket.instances[0];
         act(() => {

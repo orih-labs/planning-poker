@@ -242,11 +242,12 @@ describe('Reload seat restore', () => {
         const roomId = roomIdOf(host);
 
         const reloaded = connect();
+        const deadToken = 'a-token-the-server-never-issued';
         send(reloaded, 'JOIN_ROOM', {
             name: 'Alice',
             restore: true,
             roomId,
-            sessionToken: 'a-token-the-server-never-issued',
+            sessionToken: deadToken,
         });
 
         // The reloaded tab is told its session is gone instead of being seated
@@ -264,8 +265,8 @@ describe('Reload seat restore', () => {
         );
         log.mockRestore();
 
-        // The same dead token typed in by hand is still admitted as a new seat.
-        send(reloaded, 'JOIN_ROOM', { name: 'Alice', roomId });
+        // A manual join carrying the same dead token is still admitted as a new seat.
+        send(reloaded, 'JOIN_ROOM', { name: 'Alice', roomId, sessionToken: deadToken });
         expect(lastMessage(reloaded, 'SESSION')).toBeDefined();
     });
 
