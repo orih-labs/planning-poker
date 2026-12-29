@@ -5,6 +5,7 @@ import { ConnectionStatus } from '../../context/socket-context/socket-context';
 import { useSocket } from '../../context/socket-context/use-socket';
 import { TranslationKey } from '../../i18n/dictionary';
 import { useTranslation } from '../../i18n/use-translation';
+import { VISUALLY_HIDDEN } from '../../utils/visually-hidden';
 
 /** Copy shown for every non-connected transport state. */
 const MESSAGE_KEYS: Record<Exclude<ConnectionStatus, 'connected'>, TranslationKey> = {
@@ -24,19 +25,6 @@ const ALERT_TYPES = {
 
 /** Vertical rhythm below the banner, in pixels. */
 const BANNER_MARGIN_BLOCK_END = 16;
-
-/** Keeps a live-region message out of the layout while leaving it readable to assistive tech. */
-const VISUALLY_HIDDEN = {
-    clip: 'rect(0 0 0 0)',
-    clipPath: 'inset(50%)',
-    height: 1,
-    left: 0,
-    overflow: 'hidden',
-    position: 'fixed',
-    top: 0,
-    whiteSpace: 'nowrap',
-    width: 1,
-} as const;
 
 /**
  * Reports the transport state above the screen it affects.

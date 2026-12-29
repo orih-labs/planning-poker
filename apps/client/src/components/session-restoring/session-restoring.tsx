@@ -24,7 +24,7 @@ export const SessionRestoring: React.FC = () => {
             style={{ paddingBlock: RESTORING_PADDING_BLOCK }}
         >
             <Spin aria-hidden size="small" />
-            <Typography.Text>{t('session.restoring')}</Typography.Text>
+            <Typography.Text aria-hidden>{t('session.restoring')}</Typography.Text>
         </Flex>
     );
 };

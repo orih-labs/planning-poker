@@ -70,7 +70,7 @@ const joinRoomSchema = z.object({
     color: colorSchema.optional(),
     name: nameSchema,
     previousRoomToken: z.string().trim().min(1).max(64).optional().nullable(),
-    restore: z.boolean().optional(),
+    restore: z.boolean().default(false),
     roomId: z.string().trim().min(1).max(MAX_NAME_LENGTH),
     sessionToken: z.string().trim().min(1).optional().nullable(),
     userId: z.string().trim().min(1).optional().nullable(),

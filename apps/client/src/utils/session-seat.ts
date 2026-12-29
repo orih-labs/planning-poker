@@ -96,10 +96,18 @@ export const readSessionSeat = (): null | SessionSeat => {
     }
     try {
         const parsed: unknown = JSON.parse(raw);
-        return isSessionSeat(parsed) ? parsed : null;
+        if (isSessionSeat(parsed)) {
+            // The server matches a room by its upper-cased code, so a stored
+            // code with stray case or whitespace is normalized on read.
+            return { ...parsed, roomId: parsed.roomId.trim().toUpperCase() };
+        }
     } catch {
-        return null;
+        // Unreadable JSON is dropped by the erase below, like an invalid shape.
     }
+    // A record the server would refuse is dropped instead of re-read on every
+    // dial, so the tab cannot stay pointed at a seat it can never restore.
+    forgetSessionSeat();
+    return null;
 };
 
 /** Records the seat this tab holds, so a reload can restore it. */

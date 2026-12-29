@@ -242,15 +242,20 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
      * The single owner of dropping the shared records, active-room record
      * included: callers pass the room and token they are giving up.
      */
-    const clearStoredSeat = useCallback((roomId: string | undefined, token: null | string) => {
-        sessionTokenRef.current = null;
-        forgetSessionToken();
-        forgetSessionSeat();
-        if (roomId && sharedRoomRecordIsSafeToDrop(roomId, token)) {
-            localStorage.removeItem(roomTokenKey(roomId));
-            forgetActiveRoom(roomId);
-        }
-    }, []);
+    const clearStoredSeat = useCallback(
+        (roomId: string | undefined, token: null | string, keepActiveRoom = false) => {
+            sessionTokenRef.current = null;
+            forgetSessionToken();
+            forgetSessionSeat();
+            if (roomId && sharedRoomRecordIsSafeToDrop(roomId, token)) {
+                localStorage.removeItem(roomTokenKey(roomId));
+                if (!keepActiveRoom) {
+                    forgetActiveRoom(roomId);
+                }
+            }
+        },
+        []
+    );
 
     /**
      * Drops the token this tab holds for the room it is in, in both storages.
@@ -263,14 +268,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         // A tab restoring its seat has no room in memory yet; the stored seat
         // names the room whose records have to go.
         const roomId = roomStateRef.current?.id ?? readSessionSeat()?.roomId;
-        const token = sessionTokenRef.current;
-        sessionTokenRef.current = null;
-        forgetSessionToken();
-        forgetSessionSeat();
-        if (roomId && sharedRoomRecordIsSafeToDrop(roomId, token)) {
-            localStorage.removeItem(roomTokenKey(roomId));
-        }
-    }, []);
+        clearStoredSeat(roomId, sessionTokenRef.current, true);
+    }, [clearStoredSeat]);
 
     /**
      * Drops everything that would make the next dial ask for this seat again.
@@ -281,7 +280,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
      * restore cannot cost another tab its session.
      */
     const refuseSeatRestore = useCallback(
-        (roomId: string, token: null | string) => {
+        (roomId: string | undefined, token: null | string) => {
             restoreInFlightRef.current = false;
             restoreTokenRef.current = null;
             clearStoredSeat(roomId, token);
@@ -296,16 +295,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const forgetSession = useCallback(() => {
         const roomId = roomStateRef.current?.id ?? readSessionSeat()?.roomId;
-        const token = sessionTokenRef.current;
-        restoreInFlightRef.current = false;
-        restoreTokenRef.current = null;
-        clearStoredSeat(roomId, token);
-        releaseRoom();
-        lastJoinRoomIdRef.current = null;
-        checkedRoomIdRef.current = null;
-        clearCheckRoomTimeout();
-        setStoredRoomStatus('none');
-    }, [clearCheckRoomTimeout, clearStoredSeat, releaseRoom]);
+        refuseSeatRestore(roomId, sessionTokenRef.current);
+    }, [refuseSeatRestore]);
 
     const transmit = useCallback((type: WSMessageType, payload: unknown) => {
         socketRef.current?.send(JSON.stringify({ payload, type }));
@@ -471,6 +462,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             // releases that seat too. A user who joined by hand keeps the
             // identity the server issued, because no restore was in flight.
             const seat = restoreInFlight ? readSessionSeat() : null;
+            // Read once: the refusal below clears the ref, and the seat it
+            // proves is the token this answer was asked with.
+            const restoreToken = restoreTokenRef.current;
             // A different room means the user joined by hand while the restore
             // was in flight; the answer is for that join, not for the seat.
             const isForeignSeat =
@@ -478,7 +472,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 payload.roomState.id === seat.roomId &&
                 payload.currentUserId !== seat.userId;
             if (isForeignSeat) {
-                refuseSeatRestore(seat.roomId, restoreTokenRef.current);
+                refuseSeatRestore(seat.roomId, restoreToken);
                 setErrorNotice({ key: 'session.stale' });
                 socketRef.current?.close();
                 return;
@@ -1061,6 +1055,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
         // A reload after leaving must land on the lobby, not restore the seat.
         restoreInFlightRef.current = false;
+        restoreTokenRef.current = null;
         forgetSessionSeat();
         releaseRoom();
         checkedRoomIdRef.current = null;

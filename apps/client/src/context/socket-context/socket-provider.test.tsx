@@ -259,6 +259,24 @@ describe('SocketProvider reconnection', () => {
         });
     });
 
+    it('waits no longer than a lobby when the stored seat fails its validator', () => {
+        localStorage.setItem('planit_active_room', 'ROOM01');
+        localStorage.setItem('planit_room_token:ROOM01', 'tok');
+        sessionStorage.setItem('planit_session_token', 'tok');
+        sessionStorage.setItem(
+            'planit_session_seat',
+            JSON.stringify({ ...storedSeat, name: 'x'.repeat(200) })
+        );
+        renderProbe();
+
+        expect(screen.getByTestId('stored-room')).not.toHaveTextContent('restoring');
+        expect(sessionStorage.getItem('planit_session_seat')).toBeNull();
+
+        const socket = openSocket();
+
+        expect(JSON.parse(socket.sent[0]).type).toBe('CHECK_ROOM');
+    });
+
     it('records the seat once the room is entered', () => {
         renderProbe();
         enterRoom();

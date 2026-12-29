@@ -589,19 +589,6 @@ export class WebSocketHandler {
         if (this.admission.refuse(ws, attempt)) {
             return;
         }
-        // A reloaded tab reclaims its seat nobody asked for. When its token no
-        // longer proves that seat the browser is gone, so seating a fresh
-        // participant would leave a ghost row in the roster; answer the refusal
-        // and let the client clear its stored session.
-        if (payload.restore && !attempt.provenUserId) {
-            auditLog({
-                action: 'join.rejected.restore-token-stale',
-                outcome: 'denied',
-                roomId: attempt.normalizedRoomId,
-            });
-            this.sendError(ws, 'That session has expired. Join the room again.', 'NO_SESSION');
-            return;
-        }
 
         const result = this.seatParticipant(payload, attempt.provenUserId);
         if (!result) {

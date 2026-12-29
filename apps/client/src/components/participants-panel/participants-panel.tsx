@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 
 import { useSocket } from '../../context/socket-context/use-socket';
 import { useTranslation } from '../../i18n/use-translation';
+import { VISUALLY_HIDDEN } from '../../utils/visually-hidden';
 import { ParticipantRosterRow } from '../participant-roster-row/participant-roster-row';
 
 /** Empty-state padding of the panel, in pixels. */
@@ -19,17 +20,6 @@ const OFFLINE_SECTION_PADDING = 12;
  * itself as a top border rather than as a sibling element.
  */
 const ROSTER_LIST_STYLE = { listStyle: 'none', margin: 0, padding: 0 } as const;
-
-/** Keeps a live announcement audible without occupying visible space. */
-const VISUALLY_HIDDEN_STYLE = {
-    clip: 'rect(0 0 0 0)',
-    clipPath: 'inset(50%)',
-    height: 1,
-    overflow: 'hidden',
-    position: 'absolute',
-    whiteSpace: 'nowrap',
-    width: 1,
-} as const;
 
 /**
  * Roster of everybody currently in the room, with their voting state.
@@ -93,7 +83,7 @@ export const ParticipantsPanel: React.FC = () => {
                 </Typography.Text>
             }
         >
-            <span aria-live="polite" role="status" style={VISUALLY_HIDDEN_STYLE}>
+            <span aria-live="polite" role="status" style={VISUALLY_HIDDEN}>
                 {hasLeftParticipants
                     ? t('participants.leftStatus', { count: offlineParticipants.length })
                     : ''}

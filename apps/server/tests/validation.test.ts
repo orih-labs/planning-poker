@@ -15,6 +15,14 @@ describe('WebSocket payload validation', () => {
         expect(validatePayload('VOTE', { vote: '☕' }).success).toBe(true);
     });
 
+    it('defaults an absent restore flag to false and rejects a non-boolean one', () => {
+        const draft = { name: 'Ana', roomId: 'ROOM01' };
+        const absent = validatePayload('JOIN_ROOM', draft);
+        expect(absent.success).toBe(true);
+        expect(absent.data).toMatchObject({ restore: false });
+        expect(validatePayload('JOIN_ROOM', { ...draft, restore: 'yes' }).success).toBe(false);
+    });
+
     it('rejects a timer duration below the minimum', () => {
         expect(validatePayload('START_TIMER', { duration: -5 }).success).toBe(false);
         expect(validatePayload('START_TIMER', { duration: 0 }).success).toBe(false);

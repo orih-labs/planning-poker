@@ -39,7 +39,14 @@ describe('session seat storage', () => {
         for (const value of invalid) {
             sessionStorage.setItem(SESSION_SEAT_STORAGE_KEY, JSON.stringify(value));
             expect(readSessionSeat()).toBeNull();
+            expect(sessionStorage.getItem(SESSION_SEAT_STORAGE_KEY)).toBeNull();
         }
+    });
+
+    it('normalizes the stored room code to the form the server matches', () => {
+        rememberSessionSeat({ ...seat, roomId: '  room01 ' });
+
+        expect(readSessionSeat()?.roomId).toBe('ROOM01');
     });
 
     it('keeps a user id longer than the name limit because the server has no cap', () => {

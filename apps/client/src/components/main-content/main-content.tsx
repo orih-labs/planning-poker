@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useSocket } from '../../context/socket-context/use-socket';
 import { useTranslation } from '../../i18n/use-translation';
 import { ColorMode } from '../../theme/app-theme';
+import { VISUALLY_HIDDEN } from '../../utils/visually-hidden';
 import { ConnectionBanner } from '../connection-banner/connection-banner';
 import { EstimationPanel } from '../estimation-panel/estimation-panel';
 import { Home } from '../home/home';
@@ -24,19 +25,6 @@ const PANEL_GUTTER = 16;
  * of the first and last column always lines up with the header above.
  */
 const CONTENT_PADDING = { padding: PANEL_GUTTER } as const;
-
-/** Keeps a live-region message out of the layout while leaving it readable to assistive tech. */
-const VISUALLY_HIDDEN = {
-    clip: 'rect(0 0 0 0)',
-    clipPath: 'inset(50%)',
-    height: 1,
-    left: 0,
-    overflow: 'hidden',
-    position: 'fixed',
-    top: 0,
-    whiteSpace: 'nowrap',
-    width: 1,
-} as const;
 
 export interface MainContentProps {
     /** Currently rendered colour scheme. */
