@@ -64,22 +64,31 @@ const isStoredText = (value: unknown, maxLength?: number): value is string =>
     (maxLength === undefined || value.length <= maxLength);
 
 /** The server matches a room by its upper-cased code, so seats keep that form. */
-const normalizeRoomCode = (value: unknown): unknown =>
-    typeof value === 'string' ? value.trim().toUpperCase() : value;
+const normalizeRoomCode = (value: string): string => value.trim().toUpperCase();
 
-/** Guards the parsed record against a value the server would reject. */
-const isSessionSeat = (value: unknown): value is SessionSeat => {
+/** Turns a parsed record into a seat, or `null` when the server would reject it. */
+const toSessionSeat = (value: unknown): null | SessionSeat => {
     if (typeof value !== 'object' || value === null) {
-        return false;
+        return null;
     }
     const record = value as Record<string, unknown>;
-    return (
-        isStoredText(record.avatar, MAX_AVATAR_LENGTH) &&
-        isStoredText(record.color, MAX_COLOR_LENGTH) &&
-        isStoredText(record.name, MAX_NAME_LENGTH) &&
-        isStoredText(record.roomId, MAX_NAME_LENGTH) &&
-        isStoredText(record.userId)
-    );
+    const roomId = typeof record.roomId === 'string' ? normalizeRoomCode(record.roomId) : '';
+    if (
+        !isStoredText(record.avatar, MAX_AVATAR_LENGTH) ||
+        !isStoredText(record.color, MAX_COLOR_LENGTH) ||
+        !isStoredText(record.name, MAX_NAME_LENGTH) ||
+        !isStoredText(record.userId) ||
+        !isStoredText(roomId, MAX_NAME_LENGTH)
+    ) {
+        return null;
+    }
+    return {
+        avatar: record.avatar,
+        color: record.color,
+        name: record.name,
+        roomId,
+        userId: record.userId,
+    };
 };
 
 /** Reads the token this tab holds, or `null` when none was written. */
@@ -99,17 +108,9 @@ export const readSessionSeat = (): null | SessionSeat => {
         return null;
     }
     try {
-        const parsed: unknown = JSON.parse(raw);
-        if (typeof parsed === 'object' && parsed !== null) {
-            // Normalize before validating, so a code of stray whitespace and
-            // case cannot pass the guard and then collapse to nothing.
-            const candidate = {
-                ...(parsed as Record<string, unknown>),
-                roomId: normalizeRoomCode((parsed as Record<string, unknown>).roomId),
-            };
-            if (isSessionSeat(candidate)) {
-                return candidate;
-            }
+        const seat = toSessionSeat(JSON.parse(raw) as unknown);
+        if (seat) {
+            return seat;
         }
     } catch {
         // Unreadable JSON is dropped by the erase below, like an invalid shape.

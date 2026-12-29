@@ -52,6 +52,21 @@ describe('session seat storage', () => {
         );
     });
 
+    it('keeps only the seat fields when the record carries extras', () => {
+        sessionStorage.setItem(
+            SESSION_SEAT_STORAGE_KEY,
+            JSON.stringify({ ...seat, injected: 'x' })
+        );
+
+        expect(Object.keys(readSessionSeat() ?? {}).sort()).toEqual([
+            'avatar',
+            'color',
+            'name',
+            'roomId',
+            'userId',
+        ]);
+    });
+
     it('drops a stored room code that is only whitespace', () => {
         sessionStorage.setItem(
             SESSION_SEAT_STORAGE_KEY,
