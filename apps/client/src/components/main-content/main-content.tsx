@@ -1,4 +1,4 @@
-import { Alert, Button, Col, Layout, Modal, Result, Row } from 'antd';
+import { Alert, Button, Col, Layout, Modal, Result, Row, Typography } from 'antd';
 import React, { useState } from 'react';
 
 import { useSocket } from '../../context/socket-context/use-socket';
@@ -24,6 +24,19 @@ const PANEL_GUTTER = 16;
  * of the first and last column always lines up with the header above.
  */
 const CONTENT_PADDING = { padding: PANEL_GUTTER } as const;
+
+/** Keeps a live-region message out of the layout while leaving it readable to assistive tech. */
+const VISUALLY_HIDDEN = {
+    clip: 'rect(0 0 0 0)',
+    clipPath: 'inset(50%)',
+    height: 1,
+    left: 0,
+    overflow: 'hidden',
+    position: 'fixed',
+    top: 0,
+    whiteSpace: 'nowrap',
+    width: 1,
+} as const;
 
 export interface MainContentProps {
     /** Currently rendered colour scheme. */
@@ -52,13 +65,14 @@ export const MainContent: React.FC<MainContentProps> = ({ colorMode, onToggleCol
     const [settingsOpen, setSettingsOpen] = useState(false);
 
     const closeSettings = () => setSettingsOpen(false);
+    const isRestoring = !roomState && storedRoomStatus === 'restoring';
 
     const renderContent = () => {
         if (!roomState) {
             // A reloaded tab holds a seat until the server confirms or refuses
             // it; drawing the lobby meanwhile would flash it at a participant
             // who is still in the room.
-            return storedRoomStatus === 'restoring' ? <SessionRestoring /> : <Home />;
+            return isRestoring ? <SessionRestoring /> : <Home />;
         }
         if (!roomState.isEnded && roomState.stories.length === 0) {
             return (
@@ -97,6 +111,13 @@ export const MainContent: React.FC<MainContentProps> = ({ colorMode, onToggleCol
 
             <Layout.Content style={CONTENT_PADDING}>
                 <ConnectionBanner />
+
+                {/* Mounted for the whole session: the restoring screen replaces
+                the lobby, and a status element born with its text already in it
+                is announced inconsistently. */}
+                <Typography.Text aria-live="polite" role="status" style={VISUALLY_HIDDEN}>
+                    {isRestoring ? t('session.restoring') : ''}
+                </Typography.Text>
 
                 {roomState && isConnected && error && (
                     // Server rejections (a rate limit, a stale vote) used to be

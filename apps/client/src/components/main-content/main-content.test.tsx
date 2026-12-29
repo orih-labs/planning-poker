@@ -193,8 +193,26 @@ describe('MainContent', () => {
 
         const screen = renderMainContent();
 
-        expect(screen.getByText('Restoring your session…')).toBeInTheDocument();
+        // One visible stand-in, one in the shell's persistent live region.
+        expect(screen.getAllByText('Restoring your session…')).toHaveLength(2);
         expect(screen.queryByRole('tab', { name: 'Create Session' })).not.toBeInTheDocument();
+    });
+
+    it('announces the restore from a status region that survives the screen swap', () => {
+        const spy = vi
+            .spyOn(SocketContextModule, 'useSocket')
+            .mockReturnValue(createMockSocketValue({ roomState: null, storedRoomStatus: 'none' }));
+        const screen = renderMainContent();
+        const region = screen.getAllByRole('status').find((it) => it.textContent === '');
+        expect(region).toBeDefined();
+
+        spy.mockReturnValue(
+            createMockSocketValue({ roomState: null, storedRoomStatus: 'restoring' })
+        );
+        screen.rerender(<MainContent colorMode="dark" onToggleColorMode={vi.fn()} />);
+
+        expect(screen.getAllByRole('status')).toContain(region);
+        expect(region).toHaveTextContent('Restoring your session…');
     });
 
     it('shows the setup screen and the roster to an admin when the backlog is empty', () => {
