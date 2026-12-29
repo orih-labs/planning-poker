@@ -1154,6 +1154,60 @@ describe('SocketProvider reconnection', () => {
         expect(screen.getByTestId('connection')).toHaveTextContent('waking');
     });
 
+    it('drops the pending join with the session, so a later not-found keeps the shared room', () => {
+        renderProbe();
+        const socket = enterRoom();
+        // Another tab reclaimed the seat, so the shared records now name its token.
+        localStorage.setItem('planit_room_token:ROOM01', 'tok-newer');
+
+        act(() => {
+            screen.getByRole('button', { name: 'join' }).click();
+        });
+        act(() => {
+            socket.receive({ payload: {}, type: 'KICKED' });
+        });
+        act(() => {
+            socket.receive({
+                payload: { code: 'ROOM_NOT_FOUND', message: 'Room not found.' },
+                type: 'ERROR',
+            });
+        });
+
+        expect(localStorage.getItem('planit_active_room')).toBe('ROOM01');
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBe('tok-newer');
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('none');
+        expect(
+            screen.queryByText('That session no longer exists. Start a new one.')
+        ).not.toBeInTheDocument();
+    });
+
+    it('keeps asking for the stored seat after the browser drops mid-restore', () => {
+        seedStoredSeat();
+        const first = openSocket();
+
+        act(() => {
+            window.dispatchEvent(new Event('offline'));
+        });
+        act(() => {
+            first.drop();
+        });
+
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('restoring');
+
+        act(() => {
+            window.dispatchEvent(new Event('online'));
+        });
+        const second = FakeWebSocket.instances[1];
+        act(() => {
+            second.open();
+        });
+
+        expect(JSON.parse(second.sent[0])).toEqual({
+            payload: expect.objectContaining({ restore: true, roomId: 'ROOM01' }),
+            type: 'JOIN_ROOM',
+        });
+    });
+
     it('does not track a join rejected by the in-flight guard', () => {
         localStorage.setItem('planit_active_room', 'ROOM01');
         localStorage.setItem('planit_room_token:ROOM01', 'tok-room');

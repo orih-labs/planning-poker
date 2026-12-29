@@ -301,6 +301,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         restoreTokenRef.current = null;
         clearStoredSeat(roomId, token);
         releaseRoom();
+        lastJoinRoomIdRef.current = null;
         checkedRoomIdRef.current = null;
         clearCheckRoomTimeout();
         setStoredRoomStatus('none');
