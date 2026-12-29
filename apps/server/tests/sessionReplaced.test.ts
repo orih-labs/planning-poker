@@ -268,4 +268,62 @@ describe('Reload seat restore', () => {
         send(reloaded, 'JOIN_ROOM', { name: 'Alice', roomId });
         expect(lastMessage(reloaded, 'SESSION')).toBeDefined();
     });
+
+    it('answers a stale restore the same way for a live code and an unknown one', () => {
+        const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        const { connect } = boot();
+
+        const host = connect();
+        send(host, 'CREATE_ROOM', { name: 'Alice' });
+        const roomId = roomIdOf(host);
+
+        const reloaded = connect();
+        send(reloaded, 'JOIN_ROOM', {
+            name: 'Alice',
+            restore: true,
+            roomId,
+            sessionToken: 'a-token-the-server-never-issued',
+        });
+        const liveAnswer = lastMessage(reloaded, 'ERROR')?.payload;
+        send(reloaded, 'JOIN_ROOM', {
+            name: 'Alice',
+            restore: true,
+            roomId: 'NOSUCH',
+            sessionToken: 'a-token-the-server-never-issued',
+        });
+        const unknownAnswer = lastMessage(reloaded, 'ERROR')?.payload;
+
+        // Same answer, same audit line: a probe cannot tell a live code from a
+        // dead one, and neither attempt spends the failed-join budget.
+        expect(liveAnswer).toEqual(unknownAnswer);
+        const records = log.mock.calls.map((call) => JSON.parse(String(call[0])));
+        expect(
+            records.filter((it) => it.action === 'join.rejected.restore-token-stale')
+        ).toHaveLength(2);
+        expect(records.filter((it) => it.action === 'join.rejected.room-not-found')).toHaveLength(
+            0
+        );
+        log.mockRestore();
+    });
+
+    it('seats a restore whose room code carries surrounding whitespace', () => {
+        const { connect } = boot();
+
+        const host = connect();
+        send(host, 'CREATE_ROOM', { name: 'Alice' });
+        const roomId = roomIdOf(host);
+
+        const reloaded = connect();
+        send(reloaded, 'JOIN_ROOM', {
+            name: 'Alice',
+            restore: true,
+            roomId: ` ${roomId.toLowerCase()} `,
+            sessionToken: tokenOf(host),
+        });
+
+        // The schema trims the code before the handler resolves the token, so
+        // the padded request restores the same seat instead of expiring it.
+        expect(lastMessage(reloaded, 'ERROR')).toBeUndefined();
+        expect(participantIdOf(reloaded)).toBe(participantIdOf(host));
+    });
 });
