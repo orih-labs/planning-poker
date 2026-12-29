@@ -63,6 +63,10 @@ const isStoredText = (value: unknown, maxLength?: number): value is string =>
     value.trim().length > 0 &&
     (maxLength === undefined || value.length <= maxLength);
 
+/** The server matches a room by its upper-cased code, so seats keep that form. */
+const normalizeRoomCode = (value: unknown): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value;
+
 /** Guards the parsed record against a value the server would reject. */
 const isSessionSeat = (value: unknown): value is SessionSeat => {
     if (typeof value !== 'object' || value === null) {
@@ -96,10 +100,16 @@ export const readSessionSeat = (): null | SessionSeat => {
     }
     try {
         const parsed: unknown = JSON.parse(raw);
-        if (isSessionSeat(parsed)) {
-            // The server matches a room by its upper-cased code, so a stored
-            // code with stray case or whitespace is normalized on read.
-            return { ...parsed, roomId: parsed.roomId.trim().toUpperCase() };
+        if (typeof parsed === 'object' && parsed !== null) {
+            // Normalize before validating, so a code of stray whitespace and
+            // case cannot pass the guard and then collapse to nothing.
+            const candidate = {
+                ...(parsed as Record<string, unknown>),
+                roomId: normalizeRoomCode((parsed as Record<string, unknown>).roomId),
+            };
+            if (isSessionSeat(candidate)) {
+                return candidate;
+            }
         }
     } catch {
         // Unreadable JSON is dropped by the erase below, like an invalid shape.
@@ -112,7 +122,10 @@ export const readSessionSeat = (): null | SessionSeat => {
 
 /** Records the seat this tab holds, so a reload can restore it. */
 export const rememberSessionSeat = (seat: SessionSeat): void =>
-    writeKey(SESSION_SEAT_STORAGE_KEY, JSON.stringify(seat));
+    writeKey(
+        SESSION_SEAT_STORAGE_KEY,
+        JSON.stringify({ ...seat, roomId: normalizeRoomCode(seat.roomId) })
+    );
 
 /** Drops the stored seat so the next visit opens on the lobby. */
 export const forgetSessionSeat = (): void => eraseKey(SESSION_SEAT_STORAGE_KEY);

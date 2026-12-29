@@ -47,6 +47,19 @@ describe('session seat storage', () => {
         rememberSessionSeat({ ...seat, roomId: '  room01 ' });
 
         expect(readSessionSeat()?.roomId).toBe('ROOM01');
+        expect(JSON.parse(sessionStorage.getItem(SESSION_SEAT_STORAGE_KEY) ?? '{}').roomId).toBe(
+            'ROOM01'
+        );
+    });
+
+    it('drops a stored room code that is only whitespace', () => {
+        sessionStorage.setItem(
+            SESSION_SEAT_STORAGE_KEY,
+            JSON.stringify({ ...seat, roomId: '   ' })
+        );
+
+        expect(readSessionSeat()).toBeNull();
+        expect(sessionStorage.getItem(SESSION_SEAT_STORAGE_KEY)).toBeNull();
     });
 
     it('keeps a user id longer than the name limit because the server has no cap', () => {
