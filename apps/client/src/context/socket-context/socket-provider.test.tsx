@@ -443,6 +443,53 @@ describe('SocketProvider reconnection', () => {
         expect(sessionStorage.getItem('planit_session_seat')).toBeNull();
     });
 
+    it('does not re-store the seat on a broadcast after leaving', () => {
+        renderProbe();
+        const socket = enterRoom();
+
+        act(() => {
+            screen.getByRole('button', { name: 'leave' }).click();
+        });
+        // The socket is still bound to the room it left, so broadcasts keep
+        // arriving; none of them may hand the seat back to a reload.
+        act(() => {
+            socket.receive({
+                payload: { currentUserId: 'u1', roomState: room },
+                type: 'ROOM_STATE',
+            });
+        });
+
+        expect(sessionStorage.getItem('planit_session_seat')).toBeNull();
+        expect(localStorage.getItem('planit_active_room')).toBeNull();
+    });
+
+    it('stores the seat again once a join is accepted after leaving', () => {
+        renderProbe();
+        const socket = enterRoom();
+
+        act(() => {
+            screen.getByRole('button', { name: 'leave' }).click();
+        });
+        act(() => {
+            screen.getByRole('button', { name: 'join' }).click();
+        });
+        act(() => {
+            socket.receive({
+                payload: { currentUserId: 'u1', roomState: room },
+                type: 'ROOM_STATE',
+            });
+        });
+
+        expect(JSON.parse(sessionStorage.getItem('planit_session_seat') ?? '{}')).toEqual({
+            avatar: '🦊',
+            color: '#000000',
+            name: 'Ana',
+            roomId: 'ROOM01',
+            userId: 'u1',
+        });
+        expect(localStorage.getItem('planit_active_room')).toBe('ROOM01');
+    });
+
     it('reuses the stored room token from a fresh tab', () => {
         // A second tab of the same browser has an empty session storage but the
         // room token local storage kept, so it must rebind the same participant.

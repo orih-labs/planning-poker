@@ -209,6 +209,13 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const restoreInFlightRef = useRef(false);
     /** Token sent with that restore, kept past a `SESSION` that replaces it. */
     const restoreTokenRef = useRef<null | string>(null);
+    /**
+     * True between leaving a room and the next accepted create or join.
+     *
+     * The socket stays bound to the room the user left, so broadcasts keep
+     * arriving; none of them may write the seat or the active room back.
+     */
+    const leftRoomRef = useRef(false);
 
     useEffect(() => {
         sessionTokenRef.current = readSessionToken();
@@ -452,6 +459,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const applyRoomState = useCallback(
         (payload: RoomStatePayload) => {
             const isEnteringRoom = roomStateRef.current === null;
+            // A create or join is still waiting for this answer: that makes it
+            // a deliberate entry, which ends the state a leave left behind.
+            const answersEntry = entryInFlightRef.current !== null;
             const restoreInFlight = restoreInFlightRef.current;
             restoreInFlightRef.current = false;
             // A reloaded tab only re-enters as the seat it asked back for. An
@@ -479,12 +489,17 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 return;
             }
             restoreTokenRef.current = null;
+            if (answersEntry) {
+                leftRoomRef.current = false;
+            }
             roomStateRef.current = payload.roomState;
             setRoomState(payload.roomState);
             if (sessionTokenRef.current) {
                 persistRoomToken(payload.roomState.id, sessionTokenRef.current);
             }
-            rememberActiveRoom(payload.roomState.id);
+            if (!leftRoomRef.current) {
+                rememberActiveRoom(payload.roomState.id);
+            }
             if (isEnteringRoom) {
                 // A notice raised on the lobby (a stale room code, a
                 // rate limit) must not follow the user into the room
@@ -500,7 +515,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             const self = payload.roomState.participants.find(
                 (participant) => participant.id === currentUserIdRef.current
             );
-            if (self && sessionTokenRef.current) {
+            if (!leftRoomRef.current && self && sessionTokenRef.current) {
                 rememberSessionSeat({
                     avatar: self.avatar,
                     color: self.color,
@@ -1055,6 +1070,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             forgetActiveRoom(roomId);
         }
         // A reload after leaving must land on the lobby, not restore the seat.
+        leftRoomRef.current = true;
         restoreInFlightRef.current = false;
         restoreTokenRef.current = null;
         forgetSessionSeat();

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     boot,
     lastMessage,
+    messagesOf,
     participantIdOf,
     roomIdOf,
     send,
@@ -265,9 +266,14 @@ describe('Reload seat restore', () => {
         );
         log.mockRestore();
 
-        // A manual join carrying the same dead token is still admitted as a new seat.
+        // A manual join carrying the same dead token is still admitted, as a new
+        // seat rather than the one the dead token once proved.
         send(reloaded, 'JOIN_ROOM', { name: 'Alice', roomId, sessionToken: deadToken });
-        expect(lastMessage(reloaded, 'SESSION')).toBeDefined();
+        const manualId = participantIdOf(reloaded);
+        expect(manualId).not.toBe(participantIdOf(host));
+        const roster = lastMessage(host, 'ROOM_STATE')?.payload.roomState?.participants;
+        expect(roster).toHaveLength(2);
+        expect(roster ?? []).toContainEqual(expect.objectContaining({ id: manualId }));
     });
 
     it('answers a stale restore the same way for a live code and an unknown one', () => {
@@ -286,12 +292,15 @@ describe('Reload seat restore', () => {
             sessionToken: 'a-token-the-server-never-issued',
         });
         const liveAnswer = lastMessage(reloaded, 'ERROR')?.payload;
+        reloaded.sent.length = 0;
         send(reloaded, 'JOIN_ROOM', {
             name: 'Alice',
             restore: true,
             roomId: 'NOSUCH',
             sessionToken: 'a-token-the-server-never-issued',
         });
+        // One fresh answer, so the comparison cannot read the first refusal.
+        expect(messagesOf(reloaded, 'ERROR')).toHaveLength(1);
         const unknownAnswer = lastMessage(reloaded, 'ERROR')?.payload;
 
         // Same answer, same audit line: a probe cannot tell a live code from a

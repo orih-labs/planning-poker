@@ -153,11 +153,12 @@ export class JoinAdmission {
             return true;
         }
 
-        // A reloaded tab reclaims its seat nobody asked for. When its token no
-        // longer proves that seat the browser is gone, so seating a fresh
-        // participant would leave a ghost row in the roster; answer the refusal
-        // and let the client clear its stored session. The answer is the same
-        // for a live room and an unknown one, so it leaks no existence.
+        // A reloaded tab reclaims its seat without asking the user. When the
+        // token no longer proves that seat, seating a fresh participant would
+        // add a ghost row to the roster for a tab that may never come back, so
+        // the restore is refused and the client clears its stored session. The
+        // refusal is the same for a live room and an unknown one, so it leaks
+        // no room existence.
         if (attempt.restore && !provenUserId) {
             auditLog({
                 action: 'join.rejected.restore-token-stale',
