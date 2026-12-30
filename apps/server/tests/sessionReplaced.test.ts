@@ -1,9 +1,10 @@
 import { ROOM_SWITCHED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE } from '@planitpoker/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     boot,
     lastMessage,
+    messagesOf,
     participantIdOf,
     roomIdOf,
     send,
@@ -229,5 +230,110 @@ describe('Room switching without a token', () => {
         const leftRoom = lastMessage(observer, 'ROOM_STATE')?.payload.roomState;
         expect(leftRoom?.id).toBe(leftRoomId);
         expect(leftRoom?.participants.map((it) => it.id)).not.toContain(leftParticipantId);
+    });
+});
+
+describe('Reload seat restore', () => {
+    it('refuses a restore whose token no longer proves a seat', () => {
+        const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        const { connect } = boot();
+
+        const host = connect();
+        send(host, 'CREATE_ROOM', { name: 'Alice' });
+        const roomId = roomIdOf(host);
+
+        const reloaded = connect();
+        const deadToken = 'a-token-the-server-never-issued';
+        send(reloaded, 'JOIN_ROOM', {
+            name: 'Alice',
+            restore: true,
+            roomId,
+            sessionToken: deadToken,
+        });
+
+        // The reloaded tab is told its session is gone instead of being seated
+        // under a fresh identity.
+        expect(lastMessage(reloaded, 'ERROR')?.payload.code).toBe('NO_SESSION');
+        expect(lastMessage(reloaded, 'SESSION')).toBeUndefined();
+        // The roster still holds only the host: no ghost row from the reload.
+        expect(lastMessage(host, 'ROOM_STATE')?.payload.roomState?.participants).toHaveLength(1);
+        const records = log.mock.calls.map((call) => JSON.parse(String(call[0])));
+        expect(records).toContainEqual(
+            expect.objectContaining({
+                action: 'join.rejected.restore-token-stale',
+                outcome: 'denied',
+            })
+        );
+        log.mockRestore();
+
+        // A manual join carrying the same dead token is still admitted, as a new
+        // seat rather than the one the dead token once proved.
+        send(reloaded, 'JOIN_ROOM', { name: 'Alice', roomId, sessionToken: deadToken });
+        const manualId = participantIdOf(reloaded);
+        expect(manualId).not.toBe(participantIdOf(host));
+        const roster = lastMessage(host, 'ROOM_STATE')?.payload.roomState?.participants;
+        expect(roster).toHaveLength(2);
+        expect(roster ?? []).toContainEqual(expect.objectContaining({ id: manualId }));
+    });
+
+    it('answers a stale restore the same way for a live code and an unknown one', () => {
+        const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        const { connect } = boot();
+
+        const host = connect();
+        send(host, 'CREATE_ROOM', { name: 'Alice' });
+        const roomId = roomIdOf(host);
+
+        const reloaded = connect();
+        send(reloaded, 'JOIN_ROOM', {
+            name: 'Alice',
+            restore: true,
+            roomId,
+            sessionToken: 'a-token-the-server-never-issued',
+        });
+        const liveAnswer = lastMessage(reloaded, 'ERROR')?.payload;
+        reloaded.sent.length = 0;
+        send(reloaded, 'JOIN_ROOM', {
+            name: 'Alice',
+            restore: true,
+            roomId: 'NOSUCH',
+            sessionToken: 'a-token-the-server-never-issued',
+        });
+        // One fresh answer, so the comparison cannot read the first refusal.
+        expect(messagesOf(reloaded, 'ERROR')).toHaveLength(1);
+        const unknownAnswer = lastMessage(reloaded, 'ERROR')?.payload;
+
+        // Same answer, same audit line: a probe cannot tell a live code from a
+        // dead one, and neither attempt spends the failed-join budget.
+        expect(liveAnswer).toEqual(unknownAnswer);
+        const records = log.mock.calls.map((call) => JSON.parse(String(call[0])));
+        expect(
+            records.filter((it) => it.action === 'join.rejected.restore-token-stale')
+        ).toHaveLength(2);
+        expect(records.filter((it) => it.action === 'join.rejected.room-not-found')).toHaveLength(
+            0
+        );
+        log.mockRestore();
+    });
+
+    it('seats a restore whose room code carries surrounding whitespace', () => {
+        const { connect } = boot();
+
+        const host = connect();
+        send(host, 'CREATE_ROOM', { name: 'Alice' });
+        const roomId = roomIdOf(host);
+
+        const reloaded = connect();
+        send(reloaded, 'JOIN_ROOM', {
+            name: 'Alice',
+            restore: true,
+            roomId: ` ${roomId.toLowerCase()} `,
+            sessionToken: tokenOf(host),
+        });
+
+        // The schema trims the code before the handler resolves the token, so
+        // the padded request restores the same seat instead of expiring it.
+        expect(lastMessage(reloaded, 'ERROR')).toBeUndefined();
+        expect(participantIdOf(reloaded)).toBe(participantIdOf(host));
     });
 });

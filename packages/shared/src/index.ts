@@ -280,6 +280,14 @@ export interface JoinRoomPayload {
     name: string;
     /** Token of the room this browser still holds, ended when the new one opens. */
     previousRoomToken?: string | null;
+    /**
+     * True when a reloaded tab reclaims its stored seat and no one is at the keyboard.
+     *
+     * It is a gate, not a UI hint: the server refuses the join with `NO_SESSION`
+     * unless the presented token proves that seat, instead of seating a fresh
+     * participant, and answers a live and an unknown room code identically.
+     */
+    restore?: boolean;
     roomId: string;
     sessionToken?: string | null;
     userId?: string | null;

@@ -20,6 +20,8 @@ export interface JoinAttempt {
     provenUserId?: string;
     /** Session token the client presented, if any. */
     sessionToken?: string | null;
+    /** True when a reloaded tab asks for its seat back instead of a fresh seat. */
+    restore: boolean;
 }
 
 /**
@@ -48,6 +50,7 @@ export const resolveJoinAttempt = (
         normalizedRoomId,
         now: Date.now(),
         provenUserId,
+        restore: payload.restore === true,
         roomId: payload.roomId,
         sessionToken: payload.sessionToken,
     };
@@ -146,7 +149,26 @@ export class JoinAdmission {
         // The failed-join budget is consulted before the room is looked up, so a
         // barred address cannot tell a code that exists from one that does not:
         // every join it sends is answered the same way until the window frees.
-        return !this.allowAddress(ws, now);
+        if (!this.allowAddress(ws, now)) {
+            return true;
+        }
+
+        // A reloaded tab reclaims its seat without asking the user. When the
+        // token no longer proves that seat, seating a fresh participant would
+        // add a ghost row to the roster for a tab that may never come back, so
+        // the restore is refused and the client clears its stored session. The
+        // refusal is the same for a live room and an unknown one, so it leaks
+        // no room existence.
+        if (attempt.restore && !provenUserId) {
+            auditLog({
+                action: 'join.rejected.restore-token-stale',
+                outcome: 'denied',
+                roomId: normalizedRoomId,
+            });
+            this.sendError(ws, 'That session has expired. Join the room again.', 'NO_SESSION');
+            return true;
+        }
+        return false;
     }
 
     /**

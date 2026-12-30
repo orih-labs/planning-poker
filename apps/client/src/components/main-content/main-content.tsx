@@ -1,9 +1,10 @@
-import { Alert, Button, Col, Layout, Modal, Result, Row } from 'antd';
+import { Alert, Button, Col, Layout, Modal, Result, Row, Typography } from 'antd';
 import React, { useState } from 'react';
 
 import { useSocket } from '../../context/socket-context/use-socket';
 import { useTranslation } from '../../i18n/use-translation';
 import { ColorMode } from '../../theme/app-theme';
+import { VISUALLY_HIDDEN } from '../../utils/visually-hidden';
 import { ConnectionBanner } from '../connection-banner/connection-banner';
 import { EstimationPanel } from '../estimation-panel/estimation-panel';
 import { Home } from '../home/home';
@@ -11,6 +12,7 @@ import { Navbar } from '../navbar/navbar';
 import { ParticipantsPanel } from '../participants-panel/participants-panel';
 import { RoomSettingsModal } from '../room-settings-modal/room-settings-modal';
 import { RoomSetup } from '../room-setup/room-setup';
+import { SessionRestoring } from '../session-restoring/session-restoring';
 import { StoryBacklog } from '../story-backlog/story-backlog';
 
 /** Horizontal rhythm between the room panels, in grid columns. */
@@ -38,16 +40,27 @@ export interface MainContentProps {
  * a single panel: the admin settings modal and the "removed from session" notice.
  */
 export const MainContent: React.FC<MainContentProps> = ({ colorMode, onToggleColorMode }) => {
-    const { clearError, clearKickedMessage, error, isConnected, kickedMessage, roomState } =
-        useSocket();
+    const {
+        clearError,
+        clearKickedMessage,
+        error,
+        isConnected,
+        kickedMessage,
+        roomState,
+        storedRoomStatus,
+    } = useSocket();
     const { t } = useTranslation();
     const [settingsOpen, setSettingsOpen] = useState(false);
 
     const closeSettings = () => setSettingsOpen(false);
+    const isRestoring = !roomState && storedRoomStatus === 'restoring';
 
     const renderContent = () => {
         if (!roomState) {
-            return <Home />;
+            // A reloaded tab holds a seat until the server confirms or refuses
+            // it; drawing the lobby meanwhile would flash it at a participant
+            // who is still in the room.
+            return isRestoring ? <SessionRestoring /> : <Home />;
         }
         if (!roomState.isEnded && roomState.stories.length === 0) {
             return (
@@ -86,6 +99,13 @@ export const MainContent: React.FC<MainContentProps> = ({ colorMode, onToggleCol
 
             <Layout.Content style={CONTENT_PADDING}>
                 <ConnectionBanner />
+
+                {/* Mounted for the whole session: the restoring screen replaces
+                the lobby, and a status element born with its text already in it
+                is announced inconsistently. */}
+                <Typography.Text aria-live="polite" role="status" style={VISUALLY_HIDDEN}>
+                    {isRestoring ? t('session.restoring') : ''}
+                </Typography.Text>
 
                 {roomState && isConnected && error && (
                     // Server rejections (a rate limit, a stale vote) used to be

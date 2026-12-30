@@ -4,7 +4,7 @@ title: Troubleshooting
 
 # Troubleshooting
 
-> **Last verified:** 2026-11-26 against commit `4dd98ef`.
+> **Last verified:** 2026-12-28 against commit `69cec7e`.
 
 Symptoms first, mechanics after. Every quoted message below is the exact text the
 application shows (English catalog).
@@ -20,8 +20,10 @@ Before the symptoms, the model behind them:
 - **One token, two storages.** The session token lives in `sessionStorage`
   (`planit_session_token`) for the tab and in `localStorage`
   (`planit_room_token:<ROOM CODE>`) per room, so the same browser re-enters its existing
-  participant instead of minting a duplicate. Which room this browser is in is tracked in
-  `planit_active_room`.
+  participant instead of minting a duplicate. `sessionStorage` also holds
+  `planit_session_seat`: the room code, `userId` and profile of the seat this tab owns, which
+  is what a reload uses to reclaim the seat without asking. Which room this browser is in is
+  tracked in `planit_active_room`.
 - **One browser, one room session.** Opening a second room in the same browser asks what to
   do with the first; opening the same room in a second tab transfers your seat there.
 - **Two close codes are deliberate, not errors.** 4001 and 4002 (below) tell the older tab to
