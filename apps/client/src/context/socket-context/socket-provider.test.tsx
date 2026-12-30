@@ -1177,6 +1177,36 @@ describe('SocketProvider reconnection', () => {
         expect(screen.getByTestId('connection')).toHaveTextContent('connected');
     });
 
+    it('keeps the failed state when Retry is clicked while offline', () => {
+        randomSpy.mockReturnValue(1);
+        renderProbe();
+        act(() => {
+            FakeWebSocket.instances[0].open();
+        });
+
+        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
+            act(() => {
+                FakeWebSocket.instances[attempt].drop();
+            });
+            act(() => {
+                vi.advanceTimersByTime(reconnectDelay(attempt));
+            });
+        }
+        act(() => {
+            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS].drop();
+        });
+        act(() => {
+            window.dispatchEvent(new Event('offline'));
+        });
+        act(() => {
+            screen.getByRole('button', { name: 'retry' }).click();
+        });
+
+        // The reload action stays reachable until the browser is back online.
+        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
+        expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
+    });
+
     it('does not spend an attempt on a reconnect timer that fires while offline', () => {
         randomSpy.mockReturnValue(1);
         renderProbe();
