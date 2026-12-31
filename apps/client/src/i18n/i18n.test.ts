@@ -50,6 +50,27 @@ describe('language selection', () => {
     });
 });
 
+/**
+ * Base keys of a catalog: a plural suffix the locale actually defines
+ * (`_few`/`_many` for Russian, Polish or Arabic) is stripped so the key
+ * compares equal to its English base. A suffix the locale does not define
+ * stays in the key and fails the comparison.
+ */
+const baseKeys = (catalog: Record<string, string>, locale: string): string[] => {
+    const categories = new Set<string>(
+        new Intl.PluralRules(locale).resolvedOptions().pluralCategories
+    );
+    const bases = Object.keys(catalog).map((key) => {
+        const separator = key.lastIndexOf('_');
+        return separator > 0 && categories.has(key.slice(separator + 1))
+            ? key.slice(0, separator)
+            : key;
+    });
+    return [...new Set(bases)].sort();
+};
+
+const englishBaseKeys = baseKeys(en, 'en');
+
 describe('dictionaries', () => {
     it('ships a dictionary for every offered language, inline or as a chunk', () => {
         LANGUAGES.forEach((language) => {
@@ -85,21 +106,42 @@ describe('dictionaries', () => {
         });
     });
 
-    it('has a locale module per lazy language, with the same keys as English', async () => {
-        const english = Object.keys(en).sort();
-
+    it('has a locale module per lazy language, with the same base keys as English', async () => {
         expect(Object.keys(LOCALE_LOADERS)).toEqual(['es']);
-        for (const loader of Object.values(LOCALE_LOADERS)) {
+        for (const [locale, loader] of Object.entries(LOCALE_LOADERS)) {
             const module = await loader!();
-            expect(Object.keys(module.default).sort()).toEqual(english);
+            expect(baseKeys(module.default, locale), `base keys of ${locale}`).toEqual(
+                englishBaseKeys
+            );
         }
     });
 
-    it('has the same keys in every inline dictionary', () => {
-        const english = Object.keys(en).sort();
-        for (const dictionary of Object.values(INLINE_DICTIONARIES)) {
-            expect(Object.keys(dictionary ?? {}).sort()).toEqual(english);
+    it('has the same base keys in every inline dictionary', () => {
+        for (const [locale, dictionary] of Object.entries(INLINE_DICTIONARIES)) {
+            expect(baseKeys(dictionary ?? {}, locale), `base keys of ${locale}`).toEqual(
+                englishBaseKeys
+            );
         }
+    });
+
+    it('accepts the extra plural forms a locale defines', () => {
+        const russian = {
+            ...en,
+            'results.votes_few': '{{count}} голоса',
+            'results.votes_many': '{{count}} голосов',
+        };
+        expect(baseKeys(russian, 'ru')).toEqual(englishBaseKeys);
+    });
+
+    it('rejects an invented key, a suffix the locale does not define and a missing base key', () => {
+        expect(baseKeys({ ...en, 'ghost.key': 'Ghost' }, 'en')).not.toEqual(englishBaseKeys);
+        expect(baseKeys({ ...en, 'ghost.count_few': 'Ghost' }, 'ru')).not.toEqual(englishBaseKeys);
+        expect(baseKeys({ ...en, 'results.votes_few': 'Few' }, 'en')).not.toEqual(englishBaseKeys);
+
+        const missingVotes = Object.fromEntries(
+            Object.entries(en).filter(([key]) => !key.startsWith('results.votes_'))
+        );
+        expect(baseKeys(missingVotes, 'en')).not.toEqual(englishBaseKeys);
     });
 
     it('carries a plural form for every key that interpolates a count', () => {
