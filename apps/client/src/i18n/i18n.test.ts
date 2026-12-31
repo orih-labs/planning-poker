@@ -50,6 +50,54 @@ describe('language selection', () => {
     });
 });
 
+/** CLDR plural categories an i18next key may end with. */
+const PLURAL_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'];
+
+/** Splits `results.votes_few` into its base and category; `undefined` otherwise. */
+const splitPlural = (key: string): { base: string; category: string } | undefined => {
+    const separator = key.lastIndexOf('_');
+    const category = key.slice(separator + 1);
+    if (separator < 1 || !PLURAL_CATEGORIES.includes(category)) {
+        return undefined;
+    }
+    return { base: key.slice(0, separator), category };
+};
+
+/** Bases English defines as plural (`results.votes` for `results.votes_one`). */
+const englishKeys = Object.keys(en);
+const englishPluralBases = new Set(
+    englishKeys.flatMap((key) => {
+        const plural = splitPlural(key);
+        return plural ? [plural.base] : [];
+    })
+);
+
+/**
+ * Keys a catalog is missing or may not add: every English key is required, and
+ * an extra key is only valid as a plural form of an English plural base in a
+ * category the catalog's own locale defines (`_few`/`_many` for Russian).
+ * Anything else — an invented key, a suffix the locale lacks, or a suffixed
+ * ordinary label such as `nav.room_one` — is reported.
+ */
+const keySetProblems = (catalog: Record<string, string>, locale: string): string[] => {
+    const categories = new Set<string>(
+        new Intl.PluralRules(locale).resolvedOptions().pluralCategories
+    );
+    const catalogKeys = Object.keys(catalog);
+    const missing = englishKeys.filter((key) => !catalogKeys.includes(key));
+    const unexpected = catalogKeys.filter((key) => {
+        if (englishKeys.includes(key)) {
+            return false;
+        }
+        const plural = splitPlural(key);
+        if (!plural || !englishPluralBases.has(plural.base)) {
+            return true;
+        }
+        return !categories.has(plural.category);
+    });
+    return [...missing, ...unexpected];
+};
+
 describe('dictionaries', () => {
     it('ships a dictionary for every offered language, inline or as a chunk', () => {
         LANGUAGES.forEach((language) => {
@@ -85,21 +133,49 @@ describe('dictionaries', () => {
         });
     });
 
-    it('has a locale module per lazy language, with the same keys as English', async () => {
-        const english = Object.keys(en).sort();
-
+    it('has a locale module per lazy language, with no missing or unexpected keys', async () => {
         expect(Object.keys(LOCALE_LOADERS)).toEqual(['es']);
-        for (const loader of Object.values(LOCALE_LOADERS)) {
+        for (const [locale, loader] of Object.entries(LOCALE_LOADERS)) {
             const module = await loader!();
-            expect(Object.keys(module.default).sort()).toEqual(english);
+            expect(keySetProblems(module.default, locale), `keys of ${locale}`).toEqual([]);
         }
     });
 
-    it('has the same keys in every inline dictionary', () => {
-        const english = Object.keys(en).sort();
-        for (const dictionary of Object.values(INLINE_DICTIONARIES)) {
-            expect(Object.keys(dictionary ?? {}).sort()).toEqual(english);
+    it('has no missing or unexpected keys in any inline dictionary', () => {
+        for (const [locale, dictionary] of Object.entries(INLINE_DICTIONARIES)) {
+            expect(keySetProblems(dictionary ?? {}, locale), `keys of ${locale}`).toEqual([]);
         }
+    });
+
+    it('accepts the extra plural forms a locale defines', () => {
+        const russian = {
+            ...en,
+            'results.votes_few': '{{count}} голоса',
+            'results.votes_many': '{{count}} голосов',
+        };
+        expect(keySetProblems(russian, 'ru')).toEqual([]);
+        // Japanese has no `one` category; the copied English keys stay valid.
+        expect(keySetProblems(en, 'ja')).toEqual([]);
+    });
+
+    it('rejects invented keys, undefined suffixes and missing base keys', () => {
+        expect(keySetProblems({ ...en, 'ghost.key': 'Ghost' }, 'en')).toEqual(['ghost.key']);
+        expect(keySetProblems({ ...en, 'ghost.count_few': 'Ghost' }, 'ru')).toEqual([
+            'ghost.count_few',
+        ]);
+        expect(keySetProblems({ ...en, 'results.votes_few': 'Few' }, 'en')).toEqual([
+            'results.votes_few',
+        ]);
+        // `nav.room` is an ordinary label, not a plural base.
+        expect(keySetProblems({ ...en, 'nav.room_one': 'Room' }, 'en')).toEqual(['nav.room_one']);
+
+        const missingVotes = Object.fromEntries(
+            Object.entries(en).filter(([key]) => !key.startsWith('results.votes_'))
+        );
+        expect(keySetProblems(missingVotes, 'en')).toEqual([
+            'results.votes_one',
+            'results.votes_other',
+        ]);
     });
 
     it('carries a plural form for every key that interpolates a count', () => {
