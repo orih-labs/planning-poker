@@ -4,7 +4,7 @@ title: Decisions
 
 # Decisions
 
-> **Last verified:** 2026-11-28 against commit `26c9861`.
+> **Last verified:** 2026-12-30 against commit `6e9b484`.
 > Short records of the choices that shaped the system — each entry says what was chosen, why,
 > and what it costs. The code comments cited below are the primary sources.
 
@@ -13,7 +13,7 @@ title: Decisions
 **Decision:** the transport is the native `ws` library with a thin handler.
 **Why:** planning poker needs one duplex channel and rooms in memory — reconnect semantics,
 fallbacks and a second protocol would be pure weight.
-**Cost:** reconnection is the client's job (it retries every 2 s with the token, and it
+**Cost:** reconnection is the client's job (it retries with jittered exponential backoff up to ten times with the token, and it
 works).
 
 ## One process, memory as the store

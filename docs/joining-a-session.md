@@ -4,7 +4,7 @@ title: Joining a session
 
 # Joining a Session
 
-> **Last verified:** 2026-12-28 against commit `69cec7e`.
+> **Last verified:** 2026-12-30 against commit `6e9b484`.
 
 ## Getting in
 
@@ -55,7 +55,7 @@ are deliberately separate.
 
 ## If the connection drops
 
-Nothing to do: the banner names the state (reconnecting, offline, or waking a sleeping server — with a retry once it answers), the browser retries every 2 seconds and re-presents the session token, which
-rebinds your existing participant with the same seat and role. If you were the host, note
+Nothing to do: the banner names the state (reconnecting, offline, or waking a sleeping server — with a retry once it answers), the browser retries with jittered exponential backoff (capped at 30 seconds) and re-presents the session token, which
+rebinds your existing participant with the same seat and role. It stops after ten failed attempts and shows “Unable to reconnect. Reload the page to try again.”; Reload starts a fresh run. If you were the host, note
 that the host role moves on disconnect — see [Roles and Permissions](./roles-and-permissions.md). Everything else that
 can go wrong, including the two deliberate close codes, is in [Troubleshooting](./troubleshooting.md).

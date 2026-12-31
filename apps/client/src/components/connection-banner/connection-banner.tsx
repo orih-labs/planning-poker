@@ -1,4 +1,4 @@
-import { Alert, Button } from 'antd';
+import { Alert, Button, Space } from 'antd';
 import React from 'react';
 
 import { ConnectionStatus } from '../../context/socket-context/socket-context';
@@ -10,6 +10,7 @@ import { VISUALLY_HIDDEN } from '../../utils/visually-hidden';
 /** Copy shown for every non-connected transport state. */
 const MESSAGE_KEYS: Record<Exclude<ConnectionStatus, 'connected'>, TranslationKey> = {
     connecting: 'connection.connecting',
+    failed: 'connection.failed',
     offline: 'connection.offline',
     reconnecting: 'connection.reconnecting',
     waking: 'connection.waking',
@@ -18,6 +19,7 @@ const MESSAGE_KEYS: Record<Exclude<ConnectionStatus, 'connected'>, TranslationKe
 /** Alert severity per transport state. */
 const ALERT_TYPES = {
     connecting: 'info',
+    failed: 'error',
     offline: 'error',
     reconnecting: 'warning',
     waking: 'warning',
@@ -46,13 +48,23 @@ export const ConnectionBanner: React.FC = () => {
             ) : (
                 <Alert
                     action={
-                        connectionStatus !== 'connecting' ? (
-                            <Button onClick={retryConnection} size="small">
-                                {t('connection.retry')}
-                            </Button>
-                        ) : undefined
+                        connectionStatus === 'connecting' ? undefined : (
+                            <Space>
+                                {connectionStatus === 'failed' && (
+                                    <Button onClick={() => window.location.reload()} size="small">
+                                        {t('connection.reload')}
+                                    </Button>
+                                )}
+                                <Button onClick={retryConnection} size="small">
+                                    {t('connection.retry')}
+                                </Button>
+                            </Space>
+                        )
                     }
                     description={pendingEntry ? t('connection.queued') : undefined}
+                    // antd defaults Alert to role="alert"; the terminal failure
+                    // stays in the polite region only.
+                    role={connectionStatus === 'failed' ? undefined : 'alert'}
                     showIcon
                     style={{ marginBlockEnd: BANNER_MARGIN_BLOCK_END }}
                     title={t(MESSAGE_KEYS[connectionStatus])}
