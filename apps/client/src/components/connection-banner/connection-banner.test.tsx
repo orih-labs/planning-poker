@@ -45,6 +45,24 @@ describe('ConnectionBanner', () => {
         expect(screen.getByRole('button', { name: 'Retry now' })).toBeInTheDocument();
     });
 
+    it('keeps the failed state in the polite region only', () => {
+        renderBanner('failed');
+
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByRole('status')).toHaveTextContent(
+            'Unable to reconnect. Reload the page to try again.'
+        );
+    });
+
+    it.each(['connecting', 'offline', 'reconnecting', 'waking'] as const)(
+        'keeps the alert role for the %s state',
+        (connectionStatus) => {
+            renderBanner(connectionStatus);
+
+            expect(screen.getByRole('alert')).toBeInTheDocument();
+        }
+    );
+
     it('retries through the socket action and reloads the page', () => {
         const retryConnection = vi.fn();
         const reload = vi.fn();

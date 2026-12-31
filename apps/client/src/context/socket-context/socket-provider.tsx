@@ -873,8 +873,12 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 setConnectionStatus('connected');
                 return;
             }
-            // A terminal failure stays until the user retries or reloads.
-            if (reconnectAttemptRef.current >= MAX_RECONNECT_ATTEMPTS) {
+            // A dial still opening can finish on its own, so the spent budget
+            // only fails a transport that is not already dialing.
+            if (
+                socketRef.current?.readyState !== WebSocket.CONNECTING &&
+                reconnectAttemptRef.current >= MAX_RECONNECT_ATTEMPTS
+            ) {
                 setConnectionStatus('failed');
                 return;
             }

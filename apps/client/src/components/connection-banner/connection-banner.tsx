@@ -62,6 +62,9 @@ export const ConnectionBanner: React.FC = () => {
                         )
                     }
                     description={pendingEntry ? t('connection.queued') : undefined}
+                    // antd defaults Alert to role="alert"; the terminal failure
+                    // stays in the polite region only.
+                    role={connectionStatus === 'failed' ? undefined : 'alert'}
                     showIcon
                     style={{ marginBlockEnd: BANNER_MARGIN_BLOCK_END }}
                     title={t(MESSAGE_KEYS[connectionStatus])}
