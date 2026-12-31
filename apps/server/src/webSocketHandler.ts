@@ -570,7 +570,7 @@ export class WebSocketHandler {
 
         auditLog({ action: 'room.created', outcome: 'allowed', roomId, userId: hostId });
         const sessionToken = this.enterRoom(ws, roomId, hostId, payload.previousRoomToken ?? null);
-        this.send(ws, 'SESSION', { sessionToken, userId: hostId });
+        this.send(ws, 'SESSION', { roomId, sessionToken, userId: hostId });
 
         this.send(ws, 'ROOM_STATE', {
             currentUserId: hostId,
@@ -618,7 +618,11 @@ export class WebSocketHandler {
             participant.id,
             payload.previousRoomToken ?? null
         );
-        this.send(ws, 'SESSION', { sessionToken: issuedToken, userId: participant.id });
+        this.send(ws, 'SESSION', {
+            roomId: roomState.id,
+            sessionToken: issuedToken,
+            userId: participant.id,
+        });
 
         this.broadcastRoomState(roomState.id);
     }

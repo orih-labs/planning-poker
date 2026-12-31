@@ -4,7 +4,7 @@ title: Real-time protocol
 
 # Real-Time Protocol
 
-> **Last verified:** 2026-12-28 against commit `69cec7e`.
+> **Last verified:** 2026-12-28 against commit `9223afa`.
 > The authoritative definition of every type and payload is
 > [`packages/shared/src/index.ts`](https://github.com/brunoanhaia/planning-poker/blob/main/packages/shared/src/index.ts);
 > this page explains how they behave on the wire.
@@ -76,13 +76,13 @@ index is answered as `INVALID_STORY_INDEX` before any permission check.
 
 ## Server → client
 
-| Type          | Payload                  | When                                                           |
-| ------------- | ------------------------ | -------------------------------------------------------------- |
-| `SESSION`     | sessionToken, userId     | After create/join: the token that proves this participant      |
-| `ROOM_STATE`  | roomState, currentUserId | After every accepted change — **sanitized per recipient**      |
-| `ROOM_STATUS` | exists, roomId           | the answer to `CHECK_ROOM`                                     |
-| `KICKED`      | message                  | A kick: the client drops its token and shows the notice        |
-| `ERROR`       | code?, message           | Any refusal; the code is the contract, the message is for logs |
+| Type          | Payload                      | When                                                                   |
+| ------------- | ---------------------------- | ---------------------------------------------------------------------- |
+| `SESSION`     | roomId, sessionToken, userId | After create/join: the token for this participant, named with its room |
+| `ROOM_STATE`  | roomState, currentUserId     | After every accepted change — **sanitized per recipient**              |
+| `ROOM_STATUS` | exists, roomId               | the answer to `CHECK_ROOM`                                             |
+| `KICKED`      | message                      | A kick: the client drops its token and shows the notice                |
+| `ERROR`       | code?, message               | Any refusal; the code is the contract, the message is for logs         |
 
 There is no acknowledgment protocol: a successful action is answered by the broadcast, a
 failed one by an `ERROR`. The client keeps no local room state to reconcile — it renders the

@@ -3,6 +3,7 @@ import {
     ErrorCode,
     ErrorPayload,
     EstimateValue,
+    JoinRoomPayload,
     RoomState,
     RoomStatePayload,
     RoomStatusPayload,
@@ -62,6 +63,13 @@ const WAKE_GRACE_MS = 4000;
 
 /** Prefix of the local storage keys binding a browser to a room's participant. */
 const ROOM_TOKEN_STORAGE_PREFIX = 'planit_room_token:';
+
+/** Narrows an untyped entry payload to a join request before it can be replayed. */
+const isJoinRoomPayload = (payload: unknown): payload is JoinRoomPayload =>
+    typeof payload === 'object' &&
+    payload !== null &&
+    typeof (payload as { name?: unknown }).name === 'string' &&
+    typeof (payload as { roomId?: unknown }).roomId === 'string';
 
 /**
  * Local storage key holding the participant token for one room.
@@ -123,6 +131,33 @@ const previousRoomTokenFor = (targetRoomId: string): string | null => {
     }
     return localStorage.getItem(roomTokenKey(activeRoom));
 };
+
+/** A join the server has not answered with a `ROOM_STATE` yet. */
+type PendingJoinRequest = {
+    /** A `SESSION` for this join arrived on the socket that sent it. */
+    answered: boolean;
+    payload: JoinRoomPayload;
+};
+
+/**
+ * True when a join that a socket drop left unanswered can be sent again
+ * without minting a duplicate participant: its own `SESSION` arrived, or it
+ * was already a `restore` (the same token binds to the same seat, so a replay
+ * cannot add a roster row).
+ *
+ * Any other join is left alone and the next open takes the ordinary path: the
+ * server may already have seated it, and sending it again would add a
+ * duplicate roster row.
+ *
+ * @param pendingJoin - The join the drop left unanswered.
+ * @param sessionToken - Session token the client holds now.
+ * @returns True when the join may be replayed on the next open.
+ */
+const pendingJoinIsReplayable = (
+    pendingJoin: PendingJoinRequest,
+    sessionToken: null | string
+): sessionToken is string =>
+    sessionToken !== null && (pendingJoin.answered || pendingJoin.payload.restore === true);
 
 /**
  * Status the shell starts in, from the records this tab holds.
@@ -199,6 +234,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         type: WSMessageType;
     }>(null);
     const entryInFlightRef = useRef<null | 'create' | 'join'>(null);
+    /** Join the server has not answered with a `ROOM_STATE` yet. */
+    const pendingJoinRef = useRef<PendingJoinRequest | null>(null);
     const wasConnectedRef = useRef(false);
     const browserOfflineRef = useRef(false);
     const connectRef = useRef<null | ((options?: ConnectOptions) => void)>(null);
@@ -310,6 +347,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const forgetSession = useCallback(() => {
         const roomId = roomStateRef.current?.id ?? readSessionSeat()?.roomId;
+        // Without a session there is nothing to replay: a pending join would
+        // re-enter a room this tab no longer holds a seat in.
+        pendingJoinRef.current = null;
         refuseSeatRestore(roomId, sessionTokenRef.current);
     }, [refuseSeatRestore]);
 
@@ -381,6 +421,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             // `ROOM_NOT_FOUND` is compared against.
             lastJoinRoomIdRef.current = attemptedRoomId;
             pendingEntryRef.current = { kind, payload, type };
+            pendingJoinRef.current =
+                kind === 'join' && isJoinRoomPayload(payload) ? { answered: false, payload } : null;
             setPendingEntry(kind);
             if (socketRef.current?.readyState === WebSocket.OPEN) {
                 flushPendingEntry();
@@ -538,7 +580,12 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     userId: self.id,
                 });
             }
-            // A room state means the queued create/join was accepted.
+            // A room state means the queued create/join was accepted, and it
+            // answers the pending join when it names that room; a state for
+            // another room leaves the pending join armed for its own answer.
+            if (pendingJoinRef.current?.payload.roomId === payload.roomState.id) {
+                pendingJoinRef.current = null;
+            }
             lastJoinRoomIdRef.current = null;
             checkedRoomIdRef.current = null;
             clearCheckRoomTimeout();
@@ -552,9 +599,17 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const applySession = useCallback((payload: SessionPayload) => {
         sessionTokenRef.current = payload.sessionToken;
         writeSessionToken(payload.sessionToken);
-        if (roomStateRef.current) {
-            persistRoomToken(roomStateRef.current.id, payload.sessionToken);
+        // The token names the room it was issued for, so the pending join is
+        // proven only by a `SESSION` for its own room: an automatic rejoin's
+        // session, or a refused join (which gets an `ERROR`, never a `SESSION`),
+        // cannot arm a replay.
+        const pendingJoin = pendingJoinRef.current;
+        if (pendingJoin !== null && pendingJoin.payload.roomId === payload.roomId) {
+            pendingJoin.answered = true;
         }
+        // The room token record is written by the `ROOM_STATE` that names its
+        // room, so a session arriving mid-switch never lands under the room
+        // still on screen.
         if (payload.userId) {
             currentUserIdRef.current = payload.userId;
             setCurrentUserId(payload.userId);
@@ -564,6 +619,10 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     /** Surfaces an `ERROR` notice and drops the session when its code means the session is gone. */
     const applyServerError = useCallback(
         (payload: ErrorPayload) => {
+            // A refused join is dead: it must not arm a replay on the next drop.
+            if (entryInFlightRef.current === 'join') {
+                pendingJoinRef.current = null;
+            }
             // The server answered the entry request, so its spinner must stop
             // even when the answer is a rejection the user has to correct.
             clearEntry();
@@ -712,6 +771,40 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 const room = roomStateRef.current;
                 const userId = currentUserIdRef.current;
                 const token = sessionTokenRef.current;
+                // A join the server had not answered with a `ROOM_STATE` before
+                // the drop is replayed only when the server can bind it to a
+                // seat; otherwise the ordinary path below runs. The status is
+                // still `checking` or `restoring` after the drop, so the replay
+                // clears it the way a queued entry does: the room check is not
+                // what this open is waiting for.
+                const pendingJoin = pendingJoinRef.current;
+                if (pendingJoin && pendingJoinIsReplayable(pendingJoin, token)) {
+                    lastJoinRoomIdRef.current = pendingJoin.payload.roomId;
+                    // The replay is the join the user is still waiting for, so
+                    // it carries the same in-flight marker and spinner an
+                    // untouched request would: the duplicate-entry guard stays
+                    // armed and its answer still counts as a deliberate entry.
+                    entryInFlightRef.current = 'join';
+                    setPendingEntry('join');
+                    setStoredRoomStatus('none');
+                    // The replay carries `restore`, so a second drop before
+                    // its answer replays the same token for the same seat.
+                    const replay: JoinRoomPayload = {
+                        ...pendingJoin.payload,
+                        // A replayed join resumes a seat this tab already held:
+                        // a token that no longer proves it must be refused
+                        // rather than seating a second participant.
+                        restore: true,
+                        sessionToken: token,
+                        userId: userId ?? pendingJoin.payload.userId,
+                    };
+                    pendingJoinRef.current = { answered: false, payload: replay };
+                    send('JOIN_ROOM', replay);
+                    return;
+                }
+                // The join is answered, abandoned or unprovable: the ordinary
+                // path takes over, so it must not stay armed for a later open.
+                pendingJoinRef.current = null;
                 const self = room?.participants.find((participant) => participant.id === userId);
                 if (room && token && userId && self) {
                     lastJoinRoomIdRef.current = room.id;
@@ -794,6 +887,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     releaseRoom();
                     setStoredRoomStatus('none');
                     setErrorNotice({ key: 'session.replaced' });
+                    // The seat, and the join that asked for it, are gone: a
+                    // later dial must not replay it.
+                    pendingJoinRef.current = null;
                     return;
                 }
                 if (event.code === ROOM_SWITCHED_CLOSE_CODE) {
@@ -808,6 +904,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     releaseRoom();
                     setStoredRoomStatus('none');
                     setErrorNotice({ key: 'session.moved' });
+                    // The tab that took over owns the room now; this one has
+                    // nothing left to join.
+                    pendingJoinRef.current = null;
                     return;
                 }
                 if (browserOfflineRef.current) {
@@ -1117,6 +1216,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
         // A reload after leaving must land on the lobby, not restore the seat.
         leftRoomRef.current = true;
+        pendingJoinRef.current = null;
         restoreInFlightRef.current = false;
         restoreTokenRef.current = null;
         forgetSessionSeat();

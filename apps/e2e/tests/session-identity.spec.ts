@@ -1,25 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createRoom } from './support/room-session';
+import { createRoom, ensureName } from './support/room-session';
 
 test.use({ locale: 'en-US' });
 
 /** Copy the superseded tab renders once another tab of the same browser takes over. */
 const REPLACED_NOTICE = 'This room was opened in another tab. This tab stopped updating.';
-
-/**
- * Ensures the lobby will use `name`, opening the profile picker when the
- * returning-visitor summary is showing instead of the name field.
- */
-const ensureName = async (page: Page, name: string): Promise<void> => {
-    const nameInput = page.locator('#profile-display-name');
-    await expect(page.getByRole('heading', { name: '2. Create or Join a Room' })).toBeVisible();
-
-    if (!(await nameInput.isVisible())) {
-        await page.getByRole('button', { name: 'Edit profile' }).click();
-    }
-    await nameInput.fill(name);
-};
 
 /**
  * Joins `roomCode` from an already open page.

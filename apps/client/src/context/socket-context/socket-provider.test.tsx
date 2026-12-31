@@ -155,7 +155,10 @@ const enterRoom = (): FakeWebSocket => {
         socket.open();
     });
     act(() => {
-        socket.receive({ payload: { sessionToken: 'tok', userId: 'u1' }, type: 'SESSION' });
+        socket.receive({
+            payload: { roomId: 'ROOM01', sessionToken: 'tok', userId: 'u1' },
+            type: 'SESSION',
+        });
     });
     act(() => {
         socket.receive({
@@ -247,6 +250,21 @@ describe('SocketProvider reconnection', () => {
         act(() => {
             screen.getByRole('button', { name }).click();
         });
+    };
+
+    /** Drops the open socket, waits out the backoff and returns the next dial. */
+    const redial = (): FakeWebSocket => {
+        act(() => {
+            FakeWebSocket.instances[FakeWebSocket.instances.length - 1].drop();
+        });
+        act(() => {
+            vi.advanceTimersByTime(2000);
+        });
+        const socket = FakeWebSocket.instances[FakeWebSocket.instances.length - 1];
+        act(() => {
+            socket.open();
+        });
+        return socket;
     };
 
     const expectConnection = (status: string): void => {
@@ -385,7 +403,10 @@ describe('SocketProvider reconnection', () => {
         seedStoredSeat();
         const socket = openSocket();
         act(() => {
-            socket.receive({ payload: { sessionToken: 'tok2', userId: 'u2' }, type: 'SESSION' });
+            socket.receive({
+                payload: { roomId: 'ROOM01', sessionToken: 'tok2', userId: 'u2' },
+                type: 'SESSION',
+            });
         });
         act(() => {
             socket.receive({
@@ -577,6 +598,262 @@ describe('SocketProvider reconnection', () => {
 
         expect(sessionStorage.getItem('planit_session_token')).toBe('tok');
         expect(localStorage.getItem('planit_room_token:ROOM01')).toBe('tok');
+    });
+
+    it('keeps another room token intact until the room state names the new room', () => {
+        renderProbe();
+        const socket = enterRoom();
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBe('tok');
+
+        clickButton('join-other');
+        act(() => {
+            socket.receive({
+                payload: { roomId: 'ROOM02', sessionToken: 'tok-b', userId: 'u2' },
+                type: 'SESSION',
+            });
+        });
+        // The session names its room but writes no room record, so the token of
+        // the room on screen stays intact until the room state arrives.
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBe('tok');
+        expect(localStorage.getItem('planit_room_token:ROOM02')).toBeNull();
+
+        const roomB: RoomState = {
+            ...room,
+            hostId: 'u2',
+            id: 'ROOM02',
+            participants: [{ ...participant, id: 'u2' }],
+        };
+        act(() => {
+            socket.receive({
+                payload: { currentUserId: 'u2', roomState: roomB },
+                type: 'ROOM_STATE',
+            });
+        });
+
+        expect(screen.getByTestId('room-id')).toHaveTextContent('ROOM02');
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBe('tok');
+        expect(localStorage.getItem('planit_room_token:ROOM02')).toBe('tok-b');
+    });
+
+    it('replays a join that was still unanswered when the socket dropped', () => {
+        renderProbe();
+        const first = enterRoom();
+
+        clickButton('join-other');
+        act(() => {
+            first.receive({
+                payload: { roomId: 'ROOM02', sessionToken: 'tok-b', userId: 'u2' },
+                type: 'SESSION',
+            });
+            first.drop();
+        });
+        act(() => {
+            vi.advanceTimersByTime(2000);
+        });
+        const second = FakeWebSocket.instances[1];
+        act(() => {
+            second.open();
+        });
+
+        expect(JSON.parse(second.sent[0])).toMatchObject({
+            payload: { roomId: 'ROOM02', sessionToken: 'tok-b', userId: 'u2' },
+            type: 'JOIN_ROOM',
+        });
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBe('tok');
+        // The replay is still the entry the user is waiting for, so the
+        // duplicate-entry guard stays armed and its answer still counts as a
+        // deliberate entry into the room.
+        expect(screen.getByTestId('pending')).toHaveTextContent('join');
+        clickButton('create');
+        expect(second.sent).toHaveLength(1);
+
+        act(() => {
+            second.receive({
+                payload: {
+                    currentUserId: 'u2',
+                    roomState: {
+                        ...room,
+                        hostId: 'u2',
+                        id: 'ROOM02',
+                        participants: [{ ...participant, id: 'u2' }],
+                    },
+                },
+                type: 'ROOM_STATE',
+            });
+        });
+
+        expect(localStorage.getItem('planit_room_token:ROOM01')).toBe('tok');
+        expect(localStorage.getItem('planit_room_token:ROOM02')).toBe('tok-b');
+        expect(localStorage.getItem('planit_active_room')).toBe('ROOM02');
+    });
+
+    it('does not arm the pending join while an automatic rejoin is unanswered', () => {
+        renderProbe();
+        enterRoom();
+
+        const second = redial();
+        // The dial re-enters ROOM01 on its own; the user then asks for ROOM02.
+        clickButton('join-other');
+        act(() => {
+            second.receive({
+                payload: { roomId: 'ROOM01', sessionToken: 'tok-auto', userId: 'u1' },
+                type: 'SESSION',
+            });
+        });
+        const third = redial();
+
+        const replayed = third.sent
+            .map((raw) => JSON.parse(raw) as { payload: { roomId?: string }; type: string })
+            .filter(
+                (message) => message.type === 'JOIN_ROOM' && message.payload.roomId === 'ROOM02'
+            );
+        expect(replayed).toEqual([]);
+    });
+
+    it('replays a pending switch once its own session answers after the automatic rejoin', () => {
+        renderProbe();
+        enterRoom();
+
+        const second = redial();
+        // The dial re-enters ROOM01 on its own; the user then asks for ROOM02.
+        clickButton('join-other');
+        act(() => {
+            // The session answers the automatic rejoin, not the switch.
+            second.receive({
+                payload: { roomId: 'ROOM01', sessionToken: 'tok-auto', userId: 'u1' },
+                type: 'SESSION',
+            });
+            // The switch's own session arrives before the drop.
+            second.receive({
+                payload: { roomId: 'ROOM02', sessionToken: 'tok-b', userId: 'u2' },
+                type: 'SESSION',
+            });
+        });
+        const third = redial();
+
+        const replayed = third.sent
+            .map(
+                (raw) =>
+                    JSON.parse(raw) as {
+                        payload: { restore?: boolean; roomId?: string; sessionToken?: string };
+                        type: string;
+                    }
+            )
+            .filter(
+                (message) => message.type === 'JOIN_ROOM' && message.payload.roomId === 'ROOM02'
+            );
+        expect(replayed).toHaveLength(1);
+        expect(replayed[0].payload.restore).toBe(true);
+        expect(replayed[0].payload.sessionToken).toBe('tok-b');
+
+        // A second drop before the replay is answered keeps the restore armed:
+        // the same token binds to the same seat, so replaying it is safe.
+        const fourth = redial();
+        const replayedAgain = fourth.sent
+            .map(
+                (raw) =>
+                    JSON.parse(raw) as {
+                        payload: { restore?: boolean; roomId?: string; sessionToken?: string };
+                        type: string;
+                    }
+            )
+            .filter(
+                (message) => message.type === 'JOIN_ROOM' && message.payload.roomId === 'ROOM02'
+            );
+        expect(replayedAgain).toHaveLength(1);
+        expect(replayedAgain[0].payload.restore).toBe(true);
+        expect(replayedAgain[0].payload.sessionToken).toBe('tok-b');
+    });
+
+    it('does not replay an abandoned join after a takeover close', () => {
+        renderProbe();
+        const socket = enterRoom();
+
+        clickButton('join-other');
+        act(() => {
+            socket.dropWithCode(4001);
+        });
+        act(() => {
+            window.dispatchEvent(new Event('online'));
+        });
+        const second = FakeWebSocket.instances[1];
+        act(() => {
+            second.open();
+        });
+
+        expect(second.sent.filter((frame) => JSON.parse(frame).type === 'JOIN_ROOM')).toEqual([]);
+    });
+
+    it('clears the stored-room check while a replayed join is in flight', () => {
+        // A lobby that still remembers an older room starts on `checking`.
+        localStorage.setItem('planit_active_room', 'ROOM01');
+        renderProbe();
+        const first = openSocket();
+
+        act(() => {
+            screen.getByRole('button', { name: 'join-other' }).click();
+            first.receive({
+                payload: { roomId: 'ROOM02', sessionToken: 'tok-b', userId: 'u2' },
+                type: 'SESSION',
+            });
+            first.drop();
+        });
+        act(() => {
+            vi.advanceTimersByTime(2000);
+        });
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('checking');
+
+        const second = FakeWebSocket.instances[1];
+        act(() => {
+            second.open();
+        });
+
+        // The replay answers the join, not the room check: a refusal of the
+        // join must not leave the lobby stuck in the check state.
+        expect(second.sent.map((frame) => JSON.parse(frame).type)).toEqual(['JOIN_ROOM']);
+        expect(screen.getByTestId('stored-room')).toHaveTextContent('none');
+        expect(screen.getByTestId('pending')).toHaveTextContent('join');
+    });
+
+    it('does not replay an unproven lobby join the server may already have seated', () => {
+        renderProbe();
+        const first = FakeWebSocket.instances[0];
+        act(() => {
+            first.open();
+        });
+
+        clickButton('join');
+        act(() => {
+            first.drop();
+        });
+        act(() => {
+            vi.advanceTimersByTime(2000);
+        });
+        const second = FakeWebSocket.instances[1];
+        act(() => {
+            second.open();
+        });
+
+        expect(second.sent.filter((frame) => JSON.parse(frame).type === 'JOIN_ROOM')).toEqual([]);
+
+        // A later SESSION mints a fresh token; the discarded join must not
+        // become provable through it and fire on a later open.
+        act(() => {
+            second.receive({
+                payload: { roomId: 'ROOM01', sessionToken: 'tok-2', userId: 'u2' },
+                type: 'SESSION',
+            });
+            second.drop();
+        });
+        act(() => {
+            vi.advanceTimersByTime(30000);
+        });
+        const third = FakeWebSocket.instances[2];
+        act(() => {
+            third.open();
+        });
+
+        expect(third.sent.filter((frame) => JSON.parse(frame).type === 'JOIN_ROOM')).toEqual([]);
     });
 
     it('normalizes a lowercase room code before looking up the stored token', () => {
