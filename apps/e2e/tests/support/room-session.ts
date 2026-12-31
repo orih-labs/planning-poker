@@ -52,6 +52,23 @@ export interface OpenSession {
 }
 
 /**
+ * Ensures the lobby will use `name`, opening the profile picker when the
+ * returning-visitor summary is showing instead of the name field.
+ *
+ * @param page - Lobby page of the tab to name.
+ * @param name - Display name to type.
+ */
+export const ensureName = async (page: Page, name: string): Promise<void> => {
+    const nameInput = page.locator('#profile-display-name');
+    const editButton = page.locator('#profile-edit');
+    await expect(nameInput.or(editButton)).toBeVisible();
+    if (await editButton.isVisible()) {
+        await editButton.click();
+    }
+    await nameInput.fill(name);
+};
+
+/**
  * Stages the given stories on the room setup screen and starts the session.
  *
  * The screen is only rendered while the room has no story, so it disappears as
@@ -128,7 +145,7 @@ export const createRoom = async (
         }
         await adminPage.goto('/');
 
-        await adminPage.locator('#profile-display-name').fill(adminName);
+        await ensureName(adminPage, adminName);
         if (sessionTitle) {
             await adminPage.locator('#create-session-title').fill(sessionTitle);
         }
@@ -182,7 +199,7 @@ export const joinRoom = async (
 
         await voterPage.getByRole('tab', { name: /Join Session|Entrar na Sessão/i }).click();
         await voterPage.locator('#join-session-room-code').fill(roomCode);
-        await voterPage.locator('#profile-display-name').fill(voterName);
+        await ensureName(voterPage, voterName);
         await voterPage
             .getByRole('button', { name: /Join Room Now|Entrar na Sala Agora/i })
             .click();

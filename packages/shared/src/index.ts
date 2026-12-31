@@ -360,6 +360,8 @@ export interface RoomStatusPayload {
 }
 
 export interface SessionPayload {
+    /** Room the issued token is bound to. */
+    roomId: string;
     sessionToken: string;
     userId: string;
 }
