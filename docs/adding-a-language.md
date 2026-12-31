@@ -4,7 +4,7 @@ title: Adding a language
 
 # Adding a Language
 
-> **Last verified:** 2026-12-31 against commit `dfcde58`.
+> **Last verified:** 2026-12-31 against commit `30a4395`.
 
 A language is data, not code — five small edits and the test suite enforces the rest.
 
