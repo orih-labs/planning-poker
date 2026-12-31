@@ -858,11 +858,57 @@ export class WebSocketHandler {
     }
 
     /**
+     * Refuses an administrative action that targets the primary host.
+     *
+     * Authorization is checked first: a non-admin still gets the generic
+     * `FORBIDDEN` refusal instead of learning who the host is.
+     *
+     * @param ws - The requesting socket.
+     * @param session - The requester's room session.
+     * @param targetUserId - The participant the action targets.
+     * @param message - Human-readable reason for the refusal.
+     * @returns `true` when the action was refused and the caller already answered.
+     */
+    private refuseHostTarget(
+        ws: ExtendedWebSocket,
+        session: RoomSession,
+        targetUserId: string,
+        message: string
+    ): boolean {
+        const room = roomManager.getRoom(session.roomId);
+        if (
+            !room ||
+            room.hostId !== targetUserId ||
+            !roomManager.isUserAdmin(room, session.userId)
+        ) {
+            return false;
+        }
+        auditLog({
+            action: 'participant.host.rejected',
+            outcome: 'denied',
+            roomId: session.roomId,
+            userId: session.userId,
+        });
+        this.sendError(ws, message, 'PRIMARY_HOST_PROTECTED');
+        return true;
+    }
+
+    /**
      * Handles removing a participant and notifying their connection.
      */
     private handleKickParticipant(ws: ExtendedWebSocket, payload: TargetUserPayload): void {
         const session = this.requireSession(ws);
         if (!session) {
+            return;
+        }
+        if (
+            this.refuseHostTarget(
+                ws,
+                session,
+                payload.targetUserId,
+                'The primary host cannot be removed.'
+            )
+        ) {
             return;
         }
         const updated = roomManager.kickParticipant(
@@ -963,6 +1009,16 @@ export class WebSocketHandler {
     private handlePromoteCoAdmin(ws: ExtendedWebSocket, payload: TargetUserPayload): void {
         const session = this.requireSession(ws);
         if (!session) {
+            return;
+        }
+        if (
+            this.refuseHostTarget(
+                ws,
+                session,
+                payload.targetUserId,
+                'The primary host cannot be demoted to a co-administrator.'
+            )
+        ) {
             return;
         }
         const updated = roomManager.promoteCoAdmin(

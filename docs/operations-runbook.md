@@ -44,6 +44,7 @@ join secret; no display name, no token, no vote is ever written:
 | `user.role-changed`                                                                        | another participant's voter/spectator role is toggled            |
 | `story.rejected.limit`                                                                     | the backlog quota refuses a story                                |
 | `story.index.rejected`                                                                     | an out-of-range story index — a bad request, not a power grab    |
+| `participant.host.rejected`                                                                | a kick or co-host change aimed at the primary host — refused     |
 | `message.throttled`                                                                        | a socket went over its message allowance (also closed with 1008) |
 | `socket.error`                                                                             | a frame the receiver refused — the socket, not the process, died |
 | `connection.rejected.limit`                                                                | the per-address ceiling refused a handshake                      |

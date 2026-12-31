@@ -89,6 +89,31 @@ describe('participant roster action menu', () => {
         ).toEqual(['toggle-role', 'toggle-co-admin', 'transfer-host', 'divider', 'kick']);
     });
 
+    it('offers neither the kick nor the co-admin toggle on the primary host row', () => {
+        const host: Participant = { ...participant, isAdmin: true, isHost: true };
+        const items = buildParticipantMenuItems({
+            canTransferHost: true,
+            participant: host,
+            t: enTranslate,
+        });
+
+        expect(items).toEqual([
+            { key: 'toggle-role', label: 'Make Spectator' },
+            { key: 'transfer-host', label: 'Transfer Primary Host' },
+        ]);
+    });
+
+    it('keeps the host row menu to the role toggle for an admin who is not the host', () => {
+        const host: Participant = { ...participant, isAdmin: true, isHost: true };
+        const items = buildParticipantMenuItems({
+            canTransferHost: false,
+            participant: host,
+            t: enTranslate,
+        });
+
+        expect(items).toEqual([{ key: 'toggle-role', label: 'Make Spectator' }]);
+    });
+
     it('recognises only the keys the menu emits', () => {
         expect(isParticipantMenuAction('kick')).toBe(true);
         expect(isParticipantMenuAction('transfer-host')).toBe(true);
@@ -155,5 +180,16 @@ describe('ParticipantRosterRow', () => {
 
         expect(socket.transferAdmin).toHaveBeenCalledWith('user_2');
         expect(view.queryByText('Kick from Room')).toBeInTheDocument();
+    });
+
+    it('hides the kick and the co-admin toggle on the primary host row', async () => {
+        const host: Participant = { ...participant, isAdmin: true, isHost: true };
+        const { view } = renderRow({ canTransferHost: true, participant: host });
+
+        fireEvent.click(view.getByRole('button', { name: 'Manage Bob Voter' }));
+
+        expect(await screen.findByText('Transfer Primary Host')).toBeInTheDocument();
+        expect(view.queryByText('Kick from Room')).not.toBeInTheDocument();
+        expect(view.queryByText('Demote from Co-Admin')).not.toBeInTheDocument();
     });
 });

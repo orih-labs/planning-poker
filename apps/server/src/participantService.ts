@@ -331,14 +331,14 @@ export const kickParticipant = (room: RoomState, targetUserId: string): RoomStat
  *
  * @param room - The active room state.
  * @param targetUserId - The identifier of the participant to update.
- * @returns The updated RoomState or null if participant not found.
+ * @returns The updated RoomState or null if participant not found or is the primary host.
  */
 export const promoteParticipantCoAdmin = (
     room: RoomState,
     targetUserId: string
 ): RoomState | null => {
     const target = room.participants.find((p) => p.id === targetUserId);
-    if (!target) {
+    if (!target || room.hostId === targetUserId) {
         return null;
     }
 

@@ -87,6 +87,7 @@
     "error.INVALID_VOTE": "That card is not part of the active deck.",
     "error.NO_SESSION": "No active room session. Join a room first.",
     "error.PARTICIPANT_LIMIT_REACHED": "This room is full.",
+    "error.PRIMARY_HOST_PROTECTED": "The primary host cannot be removed or demoted.",
     "error.RATE_LIMITED": "Too many requests. Try again in a minute.",
     "error.ROOM_FULL": "This room is full.",
     "error.ROOM_LIMIT_REACHED": "The server is at capacity. Try again later.",
