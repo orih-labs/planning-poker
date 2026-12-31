@@ -4,7 +4,7 @@ title: Joining a session
 
 # Joining a Session
 
-> **Last verified:** 2026-12-28 against commit `39cfccb`.
+> **Last verified:** 2026-12-30 against commit `6e9b484`.
 
 ## Getting in
 

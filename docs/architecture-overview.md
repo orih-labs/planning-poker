@@ -4,7 +4,7 @@ title: Architecture overview
 
 # Architecture Overview
 
-> **Last verified:** 2026-12-28 against commit `39cfccb`.
+> **Last verified:** 2026-12-30 against commit `6e9b484`.
 > The exact commands to build, test and run live in the repository: [`TOOLS.md`](https://github.com/brunoanhaia/planning-poker/blob/main/TOOLS.md).
 
 ## The shape

@@ -4,7 +4,7 @@ title: Requirements trace
 
 # Requirements Trace
 
-> **Last verified:** 2026-12-28 against commit `39cfccb`.
+> **Last verified:** 2026-12-30 against commit `6e9b484`.
 > The numbered, canonical list is
 > [`requirements.md`](https://github.com/brunoanhaia/planning-poker/blob/main/requirements.md)
 > in the repository. This page maps every requirement to the docs pages that document it, so

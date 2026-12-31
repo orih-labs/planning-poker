@@ -4,7 +4,7 @@ title: Troubleshooting
 
 # Troubleshooting
 
-> **Last verified:** 2026-12-28 against commit `39cfccb`.
+> **Last verified:** 2026-12-30 against commit `6e9b484`.
 
 Symptoms first, mechanics after. Every quoted message below is the exact text the
 application shows (English catalog).
