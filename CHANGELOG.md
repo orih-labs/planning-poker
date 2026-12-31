@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/orih-labs/planning-poker/compare/v1.3.0...v1.4.0) (2026-12-31)
+
+
+### Features
+
+* **client:** reconnect backoff with jitter, attempt cap and connection status ([#179](https://github.com/orih-labs/planning-poker/issues/179)) ([9641ff7](https://github.com/orih-labs/planning-poker/commit/9641ff7651d479d767acf9a3409d02a755989056))
+
+
+### Bug Fixes
+
+* **client:** restore the participant seat after a page reload ([#177](https://github.com/orih-labs/planning-poker/issues/177)) ([af275a1](https://github.com/orih-labs/planning-poker/commit/af275a1eac4f6bdaa3ce17a9c167e1656a0450ac))
+* **server:** redact room code in audit log ([#174](https://github.com/orih-labs/planning-poker/issues/174)) ([bf00a5d](https://github.com/orih-labs/planning-poker/commit/bf00a5d8f928b05709ddcd941fea4ed6b8bd36c9))
+
 ## [1.3.0](https://github.com/orih-labs/planning-poker/compare/v1.2.0...v1.3.0) (2026-12-27)
 
 
