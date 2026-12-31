@@ -210,6 +210,49 @@ describe('SocketProvider reconnection', () => {
         vi.unstubAllGlobals();
     });
 
+    const connect = (socket: FakeWebSocket): void => {
+        act(() => {
+            socket.open();
+        });
+    };
+
+    const exhaustReconnectBudget = (): void => {
+        randomSpy.mockReturnValue(1);
+        renderProbe();
+        connect(FakeWebSocket.instances[0]);
+
+        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
+            act(() => {
+                FakeWebSocket.instances[attempt].drop();
+            });
+            act(() => {
+                vi.advanceTimersByTime(reconnectDelay(attempt));
+            });
+        }
+    };
+
+    const dropLastDial = (): void => {
+        act(() => {
+            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS].drop();
+        });
+    };
+
+    const browserEvent = (type: 'offline' | 'online'): void => {
+        act(() => {
+            window.dispatchEvent(new Event(type));
+        });
+    };
+
+    const clickButton = (name: string): void => {
+        act(() => {
+            screen.getByRole('button', { name }).click();
+        });
+    };
+
+    const expectConnection = (status: string): void => {
+        expect(screen.getByTestId('connection')).toHaveTextContent(status);
+    };
+
     it('sends nothing on a first connection, before a room exists', () => {
         renderProbe();
 
@@ -1130,210 +1173,93 @@ describe('SocketProvider reconnection', () => {
     });
 
     it('stops retrying after the attempt cap and lets the user retry', () => {
-        randomSpy.mockReturnValue(1);
-        renderProbe();
-        act(() => {
-            FakeWebSocket.instances[0].open();
-        });
-
-        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
-            act(() => {
-                FakeWebSocket.instances[attempt].drop();
-            });
-            act(() => {
-                vi.advanceTimersByTime(reconnectDelay(attempt));
-            });
-        }
-
+        exhaustReconnectBudget();
         expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
 
-        act(() => {
-            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS].drop();
-        });
-        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
+        dropLastDial();
+        expectConnection('failed');
 
         act(() => {
             vi.advanceTimersByTime(RECONNECT_MAX_DELAY_MS * 2);
         });
-        act(() => {
-            window.dispatchEvent(new Event('offline'));
-        });
-        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
-        act(() => {
-            window.dispatchEvent(new Event('online'));
-        });
+        browserEvent('offline');
+        expectConnection('failed');
+        browserEvent('online');
         expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
-        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
+        expectConnection('failed');
 
-        act(() => {
-            screen.getByRole('button', { name: 'retry' }).click();
-        });
+        clickButton('retry');
         expect(FakeWebSocket.instances).toHaveLength(2 + MAX_RECONNECT_ATTEMPTS);
-        expect(screen.getByTestId('connection')).toHaveTextContent('reconnecting');
+        expectConnection('reconnecting');
 
-        act(() => {
-            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS + 1].open();
-        });
-        expect(screen.getByTestId('connection')).toHaveTextContent('connected');
+        connect(FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS + 1]);
+        expectConnection('connected');
     });
 
     it('keeps the failed state when Retry is clicked while offline', () => {
-        randomSpy.mockReturnValue(1);
-        renderProbe();
-        act(() => {
-            FakeWebSocket.instances[0].open();
-        });
-
-        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
-            act(() => {
-                FakeWebSocket.instances[attempt].drop();
-            });
-            act(() => {
-                vi.advanceTimersByTime(reconnectDelay(attempt));
-            });
-        }
-        act(() => {
-            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS].drop();
-        });
-        act(() => {
-            window.dispatchEvent(new Event('offline'));
-        });
-        act(() => {
-            screen.getByRole('button', { name: 'retry' }).click();
-        });
+        exhaustReconnectBudget();
+        dropLastDial();
+        browserEvent('offline');
+        clickButton('retry');
 
         // The reload action stays reachable until the browser is back online.
-        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
+        expectConnection('failed');
         expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
     });
 
     it('promotes an exhausted budget to failed when the browser comes back online', () => {
-        randomSpy.mockReturnValue(1);
-        renderProbe();
-        act(() => {
-            FakeWebSocket.instances[0].open();
-        });
-
-        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
-            act(() => {
-                FakeWebSocket.instances[attempt].drop();
-            });
-            act(() => {
-                vi.advanceTimersByTime(reconnectDelay(attempt));
-            });
-        }
+        exhaustReconnectBudget();
         // The last dial is still opening when the browser goes offline.
         act(() => {
             window.dispatchEvent(new Event('offline'));
-            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS].drop();
         });
-        expect(screen.getByTestId('connection')).toHaveTextContent('offline');
-        act(() => {
-            window.dispatchEvent(new Event('online'));
-        });
+        dropLastDial();
+        expectConnection('offline');
+        browserEvent('online');
 
-        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
+        expectConnection('failed');
         expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
     });
 
     it('keeps dialing when online finds the last attempt still connecting', () => {
-        randomSpy.mockReturnValue(1);
-        renderProbe();
-        act(() => {
-            FakeWebSocket.instances[0].open();
-        });
-
-        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
-            act(() => {
-                FakeWebSocket.instances[attempt].drop();
-            });
-            act(() => {
-                vi.advanceTimersByTime(reconnectDelay(attempt));
-            });
-        }
+        exhaustReconnectBudget();
         // The tenth dial is still opening when the browser goes offline and back.
-        act(() => {
-            window.dispatchEvent(new Event('offline'));
-        });
-        act(() => {
-            window.dispatchEvent(new Event('online'));
-        });
+        browserEvent('offline');
+        browserEvent('online');
 
-        expect(screen.getByTestId('connection')).toHaveTextContent('reconnecting');
+        expectConnection('reconnecting');
         expect(FakeWebSocket.instances).toHaveLength(1 + MAX_RECONNECT_ATTEMPTS);
 
-        act(() => {
-            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS].open();
-        });
-        expect(screen.getByTestId('connection')).toHaveTextContent('connected');
+        connect(FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS]);
+        expectConnection('connected');
     });
 
     it('keeps a failed status when online finds the retry dial still connecting', () => {
-        randomSpy.mockReturnValue(1);
-        renderProbe();
-        act(() => {
-            FakeWebSocket.instances[0].open();
-        });
+        exhaustReconnectBudget();
+        dropLastDial();
+        expectConnection('failed');
 
-        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
-            act(() => {
-                FakeWebSocket.instances[attempt].drop();
-            });
-            act(() => {
-                vi.advanceTimersByTime(reconnectDelay(attempt));
-            });
-        }
-        act(() => {
-            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS].drop();
-        });
-        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
-
-        act(() => {
-            screen.getByRole('button', { name: 'join' }).click();
-        });
+        clickButton('join');
         expect(FakeWebSocket.instances).toHaveLength(2 + MAX_RECONNECT_ATTEMPTS);
 
-        act(() => {
-            window.dispatchEvent(new Event('offline'));
-        });
-        act(() => {
-            window.dispatchEvent(new Event('online'));
-        });
+        browserEvent('offline');
+        browserEvent('online');
 
-        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
+        expectConnection('failed');
         expect(FakeWebSocket.instances).toHaveLength(2 + MAX_RECONNECT_ATTEMPTS);
     });
 
     it('keeps the failed banner while a user entry starts a dial', () => {
-        randomSpy.mockReturnValue(1);
-        renderProbe();
-        act(() => {
-            FakeWebSocket.instances[0].open();
-        });
+        exhaustReconnectBudget();
+        dropLastDial();
+        expectConnection('failed');
 
-        for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt += 1) {
-            act(() => {
-                FakeWebSocket.instances[attempt].drop();
-            });
-            act(() => {
-                vi.advanceTimersByTime(reconnectDelay(attempt));
-            });
-        }
-        act(() => {
-            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS].drop();
-        });
-        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
-
-        act(() => {
-            screen.getByRole('button', { name: 'join' }).click();
-        });
-        expect(screen.getByTestId('connection')).toHaveTextContent('failed');
+        clickButton('join');
+        expectConnection('failed');
         expect(FakeWebSocket.instances).toHaveLength(2 + MAX_RECONNECT_ATTEMPTS);
 
-        act(() => {
-            FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS + 1].open();
-        });
-        expect(screen.getByTestId('connection')).toHaveTextContent('connected');
+        connect(FakeWebSocket.instances[MAX_RECONNECT_ATTEMPTS + 1]);
+        expectConnection('connected');
     });
 
     it('does not spend an attempt on a reconnect timer that fires while offline', () => {
