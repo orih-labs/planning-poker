@@ -24,6 +24,10 @@ describe('reconnectDelay', () => {
         expect(new Set(values).size).toBe(values.length);
     });
 
+    it('never returns a zero delay', () => {
+        expect(reconnectDelay(0, () => 0)).toBe(1);
+    });
+
     it('keeps the retry budget finite', () => {
         expect(MAX_RECONNECT_ATTEMPTS).toBe(10);
     });

@@ -343,10 +343,17 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         transmit(entry.type, entry.payload);
     }, [transmit]);
 
-    /** Keeps the wake notice and retry available until the outage ends. */
+    /** Marks the transport offline without hiding a terminal failure. */
+    const reportOffline = useCallback(() => {
+        setConnectionStatus((current) => (current === 'failed' ? current : 'offline'));
+    }, []);
+
+    /** Keeps the wake notice, terminal failure and retry available until the outage ends. */
     const reportDialing = useCallback(() => {
         const dialing = wasConnectedRef.current ? 'reconnecting' : 'connecting';
-        setConnectionStatus((current) => (current === 'waking' ? current : dialing));
+        setConnectionStatus((current) =>
+            current === 'waking' || current === 'failed' ? current : dialing
+        );
     }, []);
 
     /**
@@ -380,13 +387,13 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 return;
             }
             if (browserOfflineRef.current || navigator.onLine === false) {
-                setConnectionStatus('offline');
+                reportOffline();
             } else {
                 reportDialing();
             }
             connectRef.current?.();
         },
-        [flushPendingEntry, reportDialing]
+        [flushPendingEntry, reportDialing, reportOffline]
     );
 
     const send = useCallback(
@@ -808,7 +815,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     // background while the browser is offline only spins. The
                     // terminal close codes above still ran their cleanup first.
                     clearWakingTimeout();
-                    setConnectionStatus('offline');
+                    reportOffline();
                     return;
                 }
                 const attempt = reconnectAttemptRef.current;
@@ -826,12 +833,10 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 // Keep the deadline from the first failed dial: a reconnect
                 // attempt that fails quickly must not push `waking` out again.
                 scheduleWaking();
-                reconnectTimeout = setTimeout(() => {
-                    if (!isMounted || browserOfflineRef.current || navigator.onLine === false) {
-                        return;
-                    }
-                    connect({ countAttempt: true });
-                }, reconnectDelay(attempt));
+                reconnectTimeout = setTimeout(
+                    () => connect({ countAttempt: true }),
+                    reconnectDelay(attempt)
+                );
             };
 
             ws.onerror = (err) => {
@@ -840,7 +845,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 }
                 console.error('WebSocket connection error:', err);
                 if (browserOfflineRef.current) {
-                    setConnectionStatus('offline');
+                    reportOffline();
                     return;
                 }
                 reportDialing();
@@ -855,7 +860,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             clearWakingTimeout();
             if (isMounted) {
                 // A terminal failure stays until the user retries or reloads.
-                setConnectionStatus((current) => (current === 'failed' ? current : 'offline'));
+                reportOffline();
             }
         };
 
@@ -870,6 +875,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
             // A terminal failure stays until the user retries or reloads.
             if (reconnectAttemptRef.current >= MAX_RECONNECT_ATTEMPTS) {
+                setConnectionStatus('failed');
                 return;
             }
             reportDialing();
@@ -906,6 +912,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         forgetStoredToken,
         releaseRoom,
         reportDialing,
+        reportOffline,
         requestRoomStatus,
         resolveEntry,
         send,
@@ -1134,7 +1141,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ) {
             // A terminal failure stays until the browser is back online and the
             // user retries, so the Reload button does not vanish behind it.
-            setConnectionStatus((current) => (current === 'failed' ? current : 'offline'));
+            reportOffline();
             return;
         }
         const socket = socketRef.current;
@@ -1156,10 +1163,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             // Closing a socket that is still connecting can throw; the fresh
             // dial below is what matters.
         }
-        // Report even when connect() bails on an in-flight socket.
-        reportDialing();
+        // connect() clears the wake deadline and reports the dialing state.
         connectRef.current?.({ resetWaking: true });
-    }, [clearCheckRoomTimeout, reportDialing, resolveEntry]);
+    }, [clearCheckRoomTimeout, reportOffline, resolveEntry]);
 
     /** Asks the server to drop every participant who is no longer connected. */
     const clearOfflineParticipants = useCallback(() => {
