@@ -22,12 +22,14 @@ choice persists in `localStorage` under `planit_language`.
    `assets/locales/<code>.json` and translate the values — keep every key and every
    `{{placeholder}}` exactly. A missing key fails `tsc` (the type is derived from English);
    an invented extra key fails the i18n spec.
-2. **Add the plural forms your language needs.** The i18n spec compares base keys, so a
-   catalog may carry the extra CLDR categories `Intl.PluralRules(<locale>)` lists for a
-   plural base key — Russian and Polish add `key_few` / `key_many`, Arabic also `key_zero` /
-   `key_two`. A suffix the locale does not define, an invented key and a missing base key
-   all fail the spec. Never branch on `count === 1` in a component: `t('key', { count })`
-   and `Intl.PluralRules` pick the form that exists.
+2. **Add the plural forms your language needs.** Every English key stays — including a
+   `_one` form a language without that category never reads. On top of those, a catalog may
+   carry the extra CLDR categories `Intl.PluralRules(<locale>)` lists for an English plural
+   base key — Russian and Polish add `key_few` / `key_many`, Arabic also `key_zero` /
+   `key_two`. A missing English key, an invented key, a suffixed ordinary label such as
+   `nav.room_one` and a suffix the locale does not define all fail the spec. Never branch on
+   `count === 1` in a component: `t('key', { count })` and `Intl.PluralRules` pick the form
+   that exists.
 3. **Register the code.** Add it to `Language` / `LANGUAGES` in
    `apps/client/src/i18n/languages.ts` (the order there is the picker's order), to
    `LANGUAGE_SHORT_LABELS` in the same file (a `Record<Language, string>` — the build
