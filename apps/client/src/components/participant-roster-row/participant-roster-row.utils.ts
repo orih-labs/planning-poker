@@ -35,25 +35,35 @@ export interface BuildParticipantMenuItemsArgs {
 }
 
 /** Actions every administrator may take on a participant. */
-const rosterActions = (participant: Participant, t: Translate): NonNullable<MenuProps['items']> => [
-    {
-        key: 'toggle-role',
-        label: participant.isSpectator
-            ? t('participants.menu.makeVoter')
-            : t('participants.menu.makeSpectator'),
-    },
-    {
-        key: 'toggle-co-admin',
-        label: participant.isAdmin ? t('participants.menu.demote') : t('participants.menu.promote'),
-    },
-];
+const rosterActions = (participant: Participant, t: Translate): NonNullable<MenuProps['items']> => {
+    const items: NonNullable<MenuProps['items']> = [
+        {
+            key: 'toggle-role',
+            label: participant.isSpectator
+                ? t('participants.menu.makeVoter')
+                : t('participants.menu.makeSpectator'),
+        },
+    ];
+    // The primary host is the room owner: the server refuses changing their
+    // co-administrator flag, so the row does not offer it.
+    if (!participant.isHost) {
+        items.push({
+            key: 'toggle-co-admin',
+            label: participant.isAdmin
+                ? t('participants.menu.demote')
+                : t('participants.menu.promote'),
+        });
+    }
+    return items;
+};
 
 /**
  * Builds the management menu of a single roster row.
  *
- * Toggling a role and promoting a co-administrator are always offered; handing
- * over the primary host is restricted to the host, and kicking is kept visually
- * apart as the destructive option.
+ * Toggling a role is always offered; promoting a co-administrator is offered on
+ * every row but the primary host's, and handing over the primary host is
+ * restricted to the host. The kick is kept visually apart as the destructive
+ * option and is not offered on the primary host's row, who cannot be removed.
  *
  * @param args - Whether the host role can be transferred, the target
  *   participant and the active translator.
@@ -63,11 +73,19 @@ export const buildParticipantMenuItems = ({
     canTransferHost,
     participant,
     t,
-}: BuildParticipantMenuItemsArgs): MenuProps['items'] => [
-    ...rosterActions(participant, t),
-    ...(canTransferHost
-        ? [{ key: 'transfer-host', label: t('participants.menu.transfer') }]
-        : ([] as NonNullable<MenuProps['items']>)),
-    { type: 'divider' },
-    { danger: true, key: 'kick', label: t('participants.menu.kick') },
-];
+}: BuildParticipantMenuItemsArgs): MenuProps['items'] => {
+    const items: NonNullable<MenuProps['items']> = [
+        ...rosterActions(participant, t),
+        ...(canTransferHost
+            ? [{ key: 'transfer-host', label: t('participants.menu.transfer') }]
+            : ([] as NonNullable<MenuProps['items']>)),
+    ];
+    if (participant.isHost) {
+        return items;
+    }
+    return [
+        ...items,
+        { type: 'divider' },
+        { danger: true, key: 'kick', label: t('participants.menu.kick') },
+    ];
+};

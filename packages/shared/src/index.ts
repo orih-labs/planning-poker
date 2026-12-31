@@ -385,6 +385,7 @@ export type ErrorCode =
     | 'INVALID_VOTE'
     | 'NO_SESSION'
     | 'PARTICIPANT_LIMIT_REACHED'
+    | 'PRIMARY_HOST_PROTECTED'
     | 'RATE_LIMITED'
     | 'ROOM_FULL'
     | 'ROOM_LIMIT_REACHED'

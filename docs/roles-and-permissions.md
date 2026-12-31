@@ -4,7 +4,7 @@ title: Roles and permissions
 
 # Roles and Permissions
 
-> **Last verified:** 2026-12-27 against commit `ca65df0`.
+> **Last verified:** 2026-12-31 against commit `51284b2`.
 > Enforcement pointers at the bottom name where each rule lives in code.
 
 ## Two axes, not four roles
@@ -59,13 +59,16 @@ do.
 | Change the estimation deck            |  ✅  |   ✅    |     —     |
 | End the session                       |  ✅  |   ✅    |     —     |
 | Toggle another participant's role     |  ✅  |   ✅    |     —     |
-| Promote / demote a co-host            |  ✅  |   ✅    |     —     |
+| Promote / demote a co-host            |  ✅  |   ✅²   |     —     |
 | Kick a participant                    |  ✅  |   ✅¹   |     —     |
 | Clear the offline (left) rows         |  ✅  |   ✅    |     —     |
 | **Transfer the primary host**         |  ✅  |  **—**  |     —     |
 
-¹ Never the primary host: a kick targeting the current host is refused by the server, no
-matter who orders it.
+¹ Never the primary host: a kick targeting the current host is refused by the server with
+`PRIMARY_HOST_PROTECTED`, no matter who orders it.
+
+² Never the primary host: the row offers no co-host toggle to any admin, and a request
+targeting the host is refused with `PRIMARY_HOST_PROTECTED`.
 
 Behavior notes tied to these actions:
 
@@ -132,8 +135,8 @@ Two of those rows are deliberate product decisions, not accidents:
 
 - **Creation.** The creator becomes host (with full moderation) and spectator (no cards).
   The room opens on the setup screen for them and a waiting card for everyone else.
-- **Co-host appointment.** Any admin toggles any other participant between co-host and
-  plain member. "Promote" and "demote" are the same switch.
+- **Co-host appointment.** Any admin toggles any other participant — except the primary
+  host — between co-host and plain member. "Promote" and "demote" are the same switch.
 - **Primary host transfer.** Host-only. The old host is demoted to a **plain voter** — both
   flags are cleared, so they lose co-host rights too, not just the crown. The new host may be
   a spectator, which simply recreates the state every room starts in.
@@ -155,12 +158,10 @@ Honest documentation of behaviors you can run into:
 
 1. **A momentary disconnect moves the crown.** Succession triggers on any socket close, and a
    reconnect never restores it. If the host's connection is flaky, appoint a co-host first.
-2. **"Kick" is offered on the host's roster row** (any admin sees the menu on it), but the
-   server always refuses — with a generic authorization error, not a "the host cannot be
-   kicked" one.
-3. **Promote is a toggle.** The same menu item demotes a co-host. Targeting the host with it
-   flips a flag the host does not actually use (host authority comes from the room's `hostId`),
-   so nothing visibly changes except the menu label on that row.
+2. **The host's roster row offers neither Kick nor the co-host toggle.** Any admin viewing
+   that row keeps the role toggle only, and a scripted kick or co-host change aimed at the
+   host is refused with `PRIMARY_HOST_PROTECTED` and audited.
+3. **Promote is a toggle.** The same menu item demotes a co-host.
 4. **Ending a session freezes the room, not the roster.** Every content change — stories, decks, estimates, reveals, timers, settings — answers `SESSION_ENDED` afterwards. What still works: presence (voter/spectator), moderation (kick, promote, transfer, clearing left rows), the summary, and a repeat `END_SESSION` that cannot move the timestamp.
 
 ## For maintainers — where the rules live

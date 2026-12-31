@@ -507,3 +507,99 @@ describe('Throttle before parsing', () => {
         expect(host.closeCodes).toEqual([1008]);
     });
 });
+
+describe('Primary host protection', () => {
+    const auditRecords = (log: { mock: { calls: unknown[][] } }): Record<string, unknown>[] =>
+        log.mock.calls.flatMap((call) => {
+            try {
+                return [JSON.parse(String(call[0])) as Record<string, unknown>];
+            } catch {
+                return [];
+            }
+        });
+
+    it('refuses a scripted kick of the primary host and audits the refusal', () => {
+        const { connect } = boot();
+
+        const host = connect();
+        send(host, 'CREATE_ROOM', { name: 'Alice' });
+        const roomId = roomIdOf(host);
+        const hostId = participantIdOf(host);
+
+        const bob = connect();
+        send(bob, 'JOIN_ROOM', { name: 'Bob', roomId });
+        const bobId = participantIdOf(bob);
+        send(host, 'PROMOTE_COADMIN', { targetUserId: bobId });
+        const statesBefore = messagesOf(bob, 'ROOM_STATE').length;
+
+        const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        send(bob, 'KICK_PARTICIPANT', { targetUserId: hostId });
+        // `mockRestore` also clears the recorded calls, so read them first.
+        const records = auditRecords(log);
+        log.mockRestore();
+
+        const error = lastMessage(bob, 'ERROR');
+        expect(error?.payload.code).toBe('PRIMARY_HOST_PROTECTED');
+        expect(error?.payload.message).toBe('The primary host cannot be removed.');
+        expect(messagesOf(bob, 'ROOM_STATE')).toHaveLength(statesBefore);
+        expect(messagesOf(host, 'KICKED')).toHaveLength(0);
+        expect(records).toContainEqual(
+            expect.objectContaining({
+                action: 'participant.host.rejected',
+                outcome: 'denied',
+                roomId: roomId.slice(0, 3),
+                userId: bobId,
+            })
+        );
+    });
+
+    it('answers a non-admin targeting the host with the generic refusal', () => {
+        const { connect } = boot();
+
+        const host = connect();
+        send(host, 'CREATE_ROOM', { name: 'Alice' });
+        const roomId = roomIdOf(host);
+        const hostId = participantIdOf(host);
+
+        const bob = connect();
+        send(bob, 'JOIN_ROOM', { name: 'Bob', roomId });
+
+        const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        send(bob, 'KICK_PARTICIPANT', { targetUserId: hostId });
+        const records = auditRecords(log);
+        log.mockRestore();
+
+        expect(lastMessage(bob, 'ERROR')?.payload.code).toBe('FORBIDDEN');
+        expect(records.map((record) => record.action)).not.toContain('participant.host.rejected');
+    });
+
+    it('refuses demoting the primary host to co-admin and audits the refusal', () => {
+        const { connect } = boot();
+
+        const host = connect();
+        send(host, 'CREATE_ROOM', { name: 'Alice' });
+        const roomId = roomIdOf(host);
+        const hostId = participantIdOf(host);
+        const statesBefore = messagesOf(host, 'ROOM_STATE').length;
+
+        const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        send(host, 'PROMOTE_COADMIN', { targetUserId: hostId });
+        const records = auditRecords(log);
+        log.mockRestore();
+
+        const error = lastMessage(host, 'ERROR');
+        expect(error?.payload.code).toBe('PRIMARY_HOST_PROTECTED');
+        expect(error?.payload.message).toBe(
+            'The primary host cannot be demoted to a co-administrator.'
+        );
+        expect(messagesOf(host, 'ROOM_STATE')).toHaveLength(statesBefore);
+        expect(records).toContainEqual(
+            expect.objectContaining({
+                action: 'participant.host.rejected',
+                outcome: 'denied',
+                roomId: roomId.slice(0, 3),
+                userId: hostId,
+            })
+        );
+    });
+});

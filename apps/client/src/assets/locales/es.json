@@ -87,6 +87,7 @@
     "error.INVALID_VOTE": "Esa carta no forma parte de la baraja activa.",
     "error.NO_SESSION": "No hay sesión activa. Únete a una sala primero.",
     "error.PARTICIPANT_LIMIT_REACHED": "Esta sala está llena.",
+    "error.PRIMARY_HOST_PROTECTED": "El anfitrión principal no se puede eliminar ni degradar.",
     "error.RATE_LIMITED": "Demasiadas solicitudes. Inténtalo de nuevo en un minuto.",
     "error.ROOM_FULL": "Esta sala está llena.",
     "error.ROOM_LIMIT_REACHED": "El servidor está al límite. Inténtalo más tarde.",

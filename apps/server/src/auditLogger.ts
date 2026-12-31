@@ -9,6 +9,7 @@ export type AuditAction =
     | 'join.rejected.token-missing'
     | 'message.throttled'
     | 'participant.cleared'
+    | 'participant.host.rejected'
     | 'room.created'
     | 'room.dropped.idle'
     | 'room.creation.rejected.limit'
