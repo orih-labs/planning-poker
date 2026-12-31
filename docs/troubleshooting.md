@@ -4,7 +4,7 @@ title: Troubleshooting
 
 # Troubleshooting
 
-> **Last verified:** 2026-12-30 against commit `6e9b484`.
+> **Last verified:** 2026-12-31 against commit `9223afa`.
 
 Symptoms first, mechanics after. Every quoted message below is the exact text the
 application shows (English catalog).
@@ -19,14 +19,26 @@ Before the symptoms, the model behind them:
   connection resets the counter. On
   reconnect the browser re-sends `JOIN_ROOM` with the session token it holds, and the server
   rebinds the **same participant** — same seat, same role, refreshed name/avatar/color. You
-  do not lose your seat to a network blip. A banner announces the connection state — "Connecting to the server…", "Connection lost. Reconnecting…", "You are offline. Check your connection and retry.", "Waking the server. This can take up to a minute." — in a polite live region; when the retry budget is exhausted it shows "Unable to reconnect. Reload the page to try again." with Reload and Retry buttons. A create or join issued while the socket is down is queued and runs exactly once when it opens; a second click while the request is queued is ignored.
+  do not lose your seat to a network blip. A join the server had not yet answered with a
+  room state is replayed once its own `SESSION` answer arrived — so a reconnect in the middle of
+  a switch to another room lands in the new room, never back in the room this tab was showing. A
+  session that answers an earlier automatic rejoin does not count as that proof. A join without
+  one is not replayed, so the server cannot seat the same participant twice; a replay is sent as a
+  restore, and a replay that is dropped again is re-sent with the same token. A banner
+  announces the connection state — "Connecting to the server…", "Connection lost.
+  Reconnecting…", "You are offline. Check your connection and retry.", "Waking the server.
+  This can take up to a minute." — in a polite live region; when the retry budget is
+  exhausted it shows "Unable to reconnect. Reload the page to try again." with Reload and
+  Retry buttons. A create or join issued while the socket is down is queued and runs exactly
+  once when it opens; a second click while the request is queued is ignored.
 - **One token, two storages.** The session token lives in `sessionStorage`
   (`planit_session_token`) for the tab and in `localStorage`
   (`planit_room_token:<ROOM CODE>`) per room, so the same browser re-enters its existing
-  participant instead of minting a duplicate. `sessionStorage` also holds
-  `planit_session_seat`: the room code, `userId` and profile of the seat this tab owns, which
-  is what a reload uses to reclaim the seat without asking. Which room this browser is in is
-  tracked in `planit_active_room`.
+  participant instead of minting a duplicate. The per-room record is written only from the
+  room state, which names the room, so a session for one room never lands under another
+  room's key. `sessionStorage` also holds `planit_session_seat`: the room code, `userId` and
+  profile of the seat this tab owns, which is what a reload uses to reclaim the seat without
+  asking. Which room this browser is in is tracked in `planit_active_room`.
 - **One browser, one room session.** Opening a second room in the same browser asks what to
   do with the first; opening the same room in a second tab transfers your seat there.
 - **Two close codes are deliberate, not errors.** 4001 and 4002 (below) tell the older tab to
