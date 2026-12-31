@@ -4,7 +4,7 @@ title: Operations runbook
 
 # Operations Runbook
 
-> **Last verified:** 2026-12-28 against commit `32d9e4f`.
+> **Last verified:** 2026-12-31 against commit `51284b2`.
 
 How to run a deployment day to day. Everything here assumes one of the two shapes described
 in [Deploy with Docker](./deploy-with-docker.md) or [Hosted Test Deployment](./hosted-test-deployment.md).

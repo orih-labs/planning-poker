@@ -4,7 +4,7 @@ title: Real-time protocol
 
 # Real-Time Protocol
 
-> **Last verified:** 2026-12-28 against commit `69cec7e`.
+> **Last verified:** 2026-12-31 against commit `51284b2`.
 > The authoritative definition of every type and payload is
 > [`packages/shared/src/index.ts`](https://github.com/brunoanhaia/planning-poker/blob/main/packages/shared/src/index.ts);
 > this page explains how they behave on the wire.
