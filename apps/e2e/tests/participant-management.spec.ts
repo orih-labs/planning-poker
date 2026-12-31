@@ -161,4 +161,33 @@ test.describe('Participant Management', () => {
             await adminContext.close();
         }
     });
+
+    test('a co-admin is offered no kick or co-admin toggle on the primary host row', async ({
+        browser,
+    }) => {
+        const { adminContext, adminPage, roomCode } = await createRoom(browser, 'Host');
+        let voterContext: BrowserContext | undefined;
+
+        try {
+            const voterSession = await joinRoom(browser, roomCode, 'Voter 1');
+            voterContext = voterSession.voterContext;
+            const { voterPage } = voterSession;
+
+            await adminPage.getByRole('button', { name: 'Manage Voter 1' }).click();
+            await adminPage.getByRole('menuitem', { name: 'Promote to Co-Admin' }).click();
+
+            await voterPage.getByRole('button', { name: 'Manage Host' }).click();
+            await expect(voterPage.getByRole('menuitem', { name: 'Make Voter' })).toBeVisible();
+            await expect(voterPage.getByRole('menuitem', { name: 'Kick from Room' })).toHaveCount(
+                0
+            );
+            await expect(voterPage.getByRole('menuitem', { name: /Co-Admin/ })).toHaveCount(0);
+            await expect(
+                voterPage.getByRole('menuitem', { name: 'Transfer Primary Host' })
+            ).toHaveCount(0);
+        } finally {
+            await voterContext?.close();
+            await adminContext.close();
+        }
+    });
 });
