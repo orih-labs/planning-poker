@@ -61,6 +61,17 @@ describe('RoomSetup', () => {
         expect(screen.getByRole('button', { name: 'Start Estimating' })).toBeDisabled();
     });
 
+    it('renders both add actions as primary buttons', () => {
+        vi.spyOn(SocketContextModule, 'useSocket').mockReturnValue(
+            createMockSocketValue({ roomState: buildRoomState() })
+        );
+
+        renderSetup();
+
+        expect(screen.getByRole('button', { name: 'Add Story' })).toHaveClass('ant-btn-primary');
+        expect(screen.getByRole('button', { name: 'Add Stories' })).toHaveClass('ant-btn-primary');
+    });
+
     it('stages a story and removes it again', () => {
         vi.spyOn(SocketContextModule, 'useSocket').mockReturnValue(
             createMockSocketValue({ roomState: buildRoomState() })
