@@ -97,7 +97,9 @@ export const RoomSetup: React.FC<RoomSetupProps> = ({ onOpenSettings }) => {
                     />
                 </div>
 
-                <Button onClick={model.addStagedStory}>{t('setup.story.add')}</Button>
+                <Button onClick={model.addStagedStory} type="primary">
+                    {t('setup.story.add')}
+                </Button>
 
                 <Divider style={{ margin: 0 }} />
 
@@ -112,7 +114,9 @@ export const RoomSetup: React.FC<RoomSetupProps> = ({ onOpenSettings }) => {
                     />
                 </div>
 
-                <Button onClick={model.addStoriesFromBulk}>{t('setup.bulk.add')}</Button>
+                <Button onClick={model.addStoriesFromBulk} type="primary">
+                    {t('setup.bulk.add')}
+                </Button>
 
                 <Divider style={{ margin: 0 }} />
 

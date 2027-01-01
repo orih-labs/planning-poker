@@ -132,7 +132,9 @@ describe('focus ring contrast', () => {
 describe('brand blue as an indicator', () => {
     it.each([
         { background: '#1f1f1f', label: 'the dark card', mode: 'dark' as const },
+        { background: '#141414', label: 'the dark layout', mode: 'dark' as const },
         { background: '#ffffff', label: 'the light card', mode: 'light' as const },
+        { background: '#f5f5f5', label: 'the light layout', mode: 'light' as const },
     ])('keeps the rendered brand blue at 3:1 on $label', ({ background, mode }) => {
         expect(contrast(resolvedTokenOf(mode).colorPrimary, background)).toBeGreaterThanOrEqual(3);
     });
